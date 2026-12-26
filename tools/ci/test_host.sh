@@ -339,6 +339,7 @@ build_and_run test_message_presenter \
 
 build_and_run test_message_service \
     -D_POSIX_C_SOURCE=200112L \
+    -DPET_MESSAGE_HUB_HOST_METRICS=1 \
     -DTEST_FIXTURE_DIR="\"${repo_root}/firmware/tests/host/fixtures\"" \
     -I "${repo_root}/firmware/tests/host/support" \
     -I "${contracts_inc}" -I "${message_priv_inc}" \
@@ -358,6 +359,8 @@ build_and_run test_message_service \
 "${out_dir}/test_message_service" snapshot-space
 "${out_dir}/test_message_service" legacy-migration
 "${out_dir}/test_message_service" identity
+"${out_dir}/test_message_service" write-amplification
+"${out_dir}/test_message_service" write-coalesce
 "${out_dir}/test_message_service" save-read "${out_dir}/power-cut-nvs.bin"
 "${out_dir}/test_message_service" restore-read "${out_dir}/power-cut-nvs.bin"
 "${out_dir}/test_message_service" restore-other-device "${out_dir}/power-cut-nvs.bin"

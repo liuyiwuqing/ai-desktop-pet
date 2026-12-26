@@ -60,33 +60,71 @@ static pet_message_queue_t begin_locked(void)
     return next;
 }
 
-static bool commit_locked(const pet_message_queue_t *next)
+/* W1/O3 写放大 A 方案（§1.5）：一次公开调用内的多次状态变化只落盘一次。
+ * 每次提交前把工作副本与“上次成功落盘 / 加载时的状态”全量比较：相同则跳过
+ * Flash 只合并内存统计（同值重投、回执确认但不升级等），不同才写一次。
+ * 粒度是单次调用，不引入跨调用延迟，掉电语义与逐次提交一致。 */
+static pet_message_snapshot_t *s_baseline; /* 上次成功落盘/加载的完整快照（堆上，与 s_work 同布局） */
+static bool s_baseline_ready;
+
+/* 用当前已提交状态（Flash 中活动代）刷新基线。 */
+static void baseline_capture_locked(void)
 {
-    if (!s_store_ready)
-        return false;
-    /* 重投只改变内存统计时不重写 Flash，已持久化的状态不依赖下一次写入成功。 */
-    if (next->count == s_queue.count && next->dedupe_next == s_queue.dedupe_next &&
-        s_work->ack_count == s_ack_count &&
-        memcmp(next->slots, s_slots, next->count * sizeof(*s_slots)) == 0 &&
-        memcmp(next->dedupe, s_queue.dedupe, sizeof(next->dedupe)) == 0 &&
-        memcmp(s_work->acks, s_acks, s_ack_count * sizeof(s_acks[0])) == 0) {
-        s_queue = *next;
-        s_queue.slots = s_slots;
+    if (s_baseline == NULL) return;
+    *s_baseline = *s_work;
+    s_baseline->count = s_queue.count;
+    if (s_queue.count > 0)
+        memcpy(s_baseline->messages, s_slots, s_queue.count * sizeof(*s_slots));
+    memcpy(s_baseline->dedupe, s_queue.dedupe, sizeof(s_baseline->dedupe));
+    s_baseline->dedupe_next = s_queue.dedupe_next;
+    memcpy(s_baseline->acks, s_acks, sizeof(s_baseline->acks));
+    s_baseline->ack_count = s_ack_count;
+    s_baseline_ready = true;
+}
+
+/* 工作副本是否与基线不同：队列表、去重环、回执任一变化都需要落盘。 */
+static bool state_differs_locked(const pet_message_queue_t *next)
+{
+    if (!s_baseline_ready || s_baseline == NULL) return true;
+    if (next->count != s_baseline->count || next->dedupe_next != s_baseline->dedupe_next ||
+        s_work->ack_count != s_baseline->ack_count)
         return true;
-    }
-    s_work->count = next->count;
-    memcpy(s_work->dedupe, next->dedupe, sizeof(next->dedupe));
-    s_work->dedupe_next = next->dedupe_next;
-    const esp_err_t err = pet_message_store_save(s_work);
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "snapshot transaction failed: %s", esp_err_to_name(err));
-        return false;
+    /* 队列槽逐条比较：next->slots 位于 s_work->messages，s_baseline->messages 是另一块
+     * 内存，二者来自同一次编码布局；直接 memcmp 可覆盖全部字段。 */
+    if (next->count > 0 &&
+        memcmp(next->slots, s_baseline->messages, next->count * sizeof(*s_slots)) != 0)
+        return true;
+    if (memcmp(next->dedupe, s_baseline->dedupe, sizeof(s_baseline->dedupe)) != 0) return true;
+    return s_work->ack_count > 0 &&
+           memcmp(s_work->acks, s_baseline->acks, s_work->ack_count * sizeof(s_work->acks[0])) != 0;
+}
+
+/* 本批结束：有差异才写一次，失败时保留旧可见状态（基线不变）。 */
+static bool batch_commit_locked(const pet_message_queue_t *next)
+{
+    if (!s_store_ready) return false;
+    if (state_differs_locked(next)) {
+        s_work->count = next->count;
+        memcpy(s_work->dedupe, next->dedupe, sizeof(next->dedupe));
+        s_work->dedupe_next = next->dedupe_next;
+        const esp_err_t err = pet_message_store_save(s_work);
+#ifdef PET_MESSAGE_HUB_HOST_METRICS
+        /* 主机测试可观测点：真实存储写入次数（含 active 切换之外的整份 blob 写）。 */
+        extern void pet_message_hub_host_note_save(void);
+        if (err == ESP_OK) pet_message_hub_host_note_save();
+#endif
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "snapshot transaction failed: %s", esp_err_to_name(err));
+            return false;
+        }
     }
     memcpy(s_slots, next->slots, next->count * sizeof(*s_slots));
     s_queue = *next;
     s_queue.slots = s_slots;
     memcpy(s_acks, s_work->acks, sizeof(s_acks));
     s_ack_count = s_work->ack_count;
+    /* 成功或无差异：本批结果成为下一次比较的基线。 */
+    baseline_capture_locked();
     return true;
 }
 
@@ -183,17 +221,23 @@ esp_err_t pet_message_hub_init(const char *device_id, pet_message_hub_ack_publis
     s_work = heap_caps_malloc(sizeof(*s_work), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (s_work == NULL)
         s_work = heap_caps_malloc(sizeof(*s_work), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    s_baseline = heap_caps_malloc(sizeof(*s_baseline), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (s_baseline == NULL)
+        s_baseline = heap_caps_malloc(sizeof(*s_baseline), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     s_lock = xSemaphoreCreateMutex();
     s_flush_lock = xSemaphoreCreateMutex();
-    if (s_slots == NULL || s_work == NULL || s_lock == NULL || s_flush_lock == NULL) {
+    if (s_slots == NULL || s_work == NULL || s_baseline == NULL || s_lock == NULL ||
+        s_flush_lock == NULL) {
         heap_caps_free(s_slots);
         heap_caps_free(s_work);
+        heap_caps_free(s_baseline);
         if (s_lock != NULL)
             vSemaphoreDelete(s_lock);
         if (s_flush_lock != NULL)
             vSemaphoreDelete(s_flush_lock);
         s_slots = NULL;
         s_work = NULL;
+        s_baseline = NULL;
         s_lock = s_flush_lock = NULL;
         return ESP_ERR_NO_MEM;
     }
@@ -219,6 +263,15 @@ esp_err_t pet_message_hub_init(const char *device_id, pet_message_hub_ack_publis
         }
         if (err != ESP_OK)
             memset(s_work, 0, sizeof(*s_work));
+    }
+    /* 加载/空态：内存状态即磁盘状态，先建立基线；首次真实变化仍必须写。 */
+    if (s_store_ready) {
+        s_work->count = s_queue.count;
+        memcpy(s_work->dedupe, s_queue.dedupe, sizeof(s_queue.dedupe));
+        s_work->dedupe_next = s_queue.dedupe_next;
+        baseline_capture_locked();
+    } else {
+        s_baseline_ready = false;
     }
     s_ready = true;
     ESP_LOGI(TAG, "inbox=%u pending_acks=%u storage=%d", s_queue.count, s_ack_count, s_store_ready);
@@ -283,7 +336,7 @@ pet_message_error_t pet_message_hub_ingest(const char *json, size_t length)
         }
     }
     depth = next.count;
-    if (!commit_locked(&next))
+    if (!batch_commit_locked(&next))
         err = PET_MESSAGE_ERR_DELIVERY;
 done:
     xSemaphoreGive(s_lock);
@@ -327,7 +380,7 @@ pet_message_error_t pet_message_hub_ack(const char *id, pet_message_ack_state_t 
         err = PET_MESSAGE_ERR_FULL;
         goto done;
     }
-    if (!commit_locked(&next)) {
+    if (!batch_commit_locked(&next)) {
         err = PET_MESSAGE_ERR_DELIVERY;
         goto done;
     }
@@ -381,7 +434,7 @@ uint8_t pet_message_hub_flush_acks(void)
                         (s_work->ack_count - index - 1) * sizeof(s_work->acks[0]));
                 --s_work->ack_count;
             }
-            saved = commit_locked(&next);
+            saved = batch_commit_locked(&next);
         }
         xSemaphoreGive(s_lock);
         if (!saved)
@@ -412,7 +465,7 @@ uint8_t pet_message_hub_purge_expired(uint32_t now_epoch_s)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     pet_message_queue_t next = begin_locked();
     uint8_t removed;
-    if (!purge_locked(&next, now_epoch_s, &removed) || (removed > 0 && !commit_locked(&next)))
+    if (!purge_locked(&next, now_epoch_s, &removed) || (removed > 0 && !batch_commit_locked(&next)))
         removed = 0;
     xSemaphoreGive(s_lock);
     return removed;

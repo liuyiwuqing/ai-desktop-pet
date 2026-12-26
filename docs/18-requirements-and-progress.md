@@ -2006,3 +2006,12 @@ APPEAR-E2E-01 暴露的缺陷：`ApiErrors` 用同一个 `@ExceptionHandler` 收
 W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `docs/w0-baseline-report.json`——`python3 tools/w0_baseline.py report --page firmware/build-w0-page/run5.ndjson --format md --write docs/w0-baseline-report.json`（退出码 2：device 缺输入，属预期；报告里路径已改仓库相对路径，不含本机用户名）。
 
 推送：04 提交 `4aff1e3` 已推到 `origin/main`（`d67d4f5..4aff1e3`，`git ls-remote origin main` 与本地 HEAD 同为 `4aff1e3d5e0a6626…`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## ARCH-REFACTOR-01 · W1/O3 消息写放大 A 方案（2026-12-26，本地验证）
+
+按 `32-architecture-refactoring-plan.md` §1.5「先测后选」实施 A 方案（改次数），保持双代快照与既有掉电语义：
+
+- `firmware/components/svc_message_hub/src/message_service.c`：删除旧 `commit_locked`（只对当前内存状态做 `memcmp`），改为与「上次成功落盘 / 加载状态」全量比较的 `s_baseline`（堆上 `pet_message_snapshot_t *`，SPIRAM 优先、失败回退内部 RAM）。`baseline_capture_locked()` 记录已提交队列槽/去重环/回执；`state_differs_locked(next)` 比较队列槽（`memcmp` 整块）、去重环、回执计数与内容；`batch_commit_locked(next)` 有差异才调用一次 `pet_message_store_save(s_work)`，无差异跳过 Flash、仅更新内存统计（同值重投、空 flush、未过期 purge、同状态 ack 均零写入），成功或跳过都把本批结果作为新基线；写失败保持旧可见状态（基线不变）。`ingest`/`ack`/`flush_acks`/`purge_expired` 四个入口统一走 `batch_commit_locked`；一次 ingest 内的过期清理 + 入队 + 回执合并为一次写。`pet_message_hub_init` 加载或空态后建立基线（`s_store_ready=false` 时不建基线，首次真实变化仍写）。主机可观测钩子 `PET_MESSAGE_HUB_HOST_METRICS` 编译期启用，目标构建无影响。
+- 测试：`firmware/tests/host/test_message_service.c` 新增 `write-amplification`（3 条入队 3 写、flush 3 条 6 写、再 flush 0 写、同值重投 7 写、flush 8 写、未过期 purge 0 写、同状态 ack 0 写）与 `write-coalesce`（在 `first` 恰好过期时刻 ingest `second`：清理 + 入队 + 回执合并为 1 次写，后续同 now purge 0 写、过期后 purge 1 次写）；`tools/ci/test_host.sh` 构建 `test_message_service` 加 `-DPET_MESSAGE_HUB_HOST_METRICS=1` 并登记两场景。
+- 验证：`bash tools/ci/test_host.sh` exit=0（含 `write-amplification` / `write-coalesce`）；full 预设（`sdkconfig.defaults`+`profiles/full.defaults`+`profiles/diagnostic.defaults`+临时测试 OTA 公钥）`idf.py -C firmware -B build-w1-full … build` exit=0，产物 `nexus_pet.bin` 3,757,296 B（`build-w1-full/` 为忽略目录）。
+- 边界：A 方案只改写入**次数**（同值重投/空 flush/无变化 purge/同状态 ack 归零，单次调用内多状态变更合并为一次），不改变单次 blob 写入体积（未做 B 方案的增量日志/压缩）；未做跨调用延迟合并（不引入 tick 延迟，掉电语义与逐次提交一致）；24 h 实机写计数观测（`msgStoreSaves/msgStoreBytes`）与方案 §7「NVS 写放大」行待目标设备回填；**未提交/未推送**（本次连同台账一并提交后核对远程）。

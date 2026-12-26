@@ -138,6 +138,8 @@ esp_err_t pet_event_bus_publish(const pet_event_t *event)
     (void)event;
     return ESP_OK;
 }
+static unsigned service_saves;
+void pet_message_hub_host_note_save(void) { ++service_saves; }
 static uint32_t now_epoch = 1794362400;
 static uint32_t clock_now(void) { return now_epoch; }
 static esp_err_t publish(const char *data, size_t length, void *context)
@@ -423,6 +425,69 @@ int main(int argc, char **argv)
         assert(pet_message_hub_ack("11111111-2222-4333-8444-555555555555", PET_MESSAGE_STATE_READ) != PET_MESSAGE_OK);
         assert(pet_message_hub_depth() == 0);
         puts("message service: unavailable storage does not erase or acknowledge");
+        return 0;
+    }
+    if (argc > 1 && strcmp(argv[1], "write-amplification") == 0) {
+        assert(pet_message_hub_init("dodo-01", publish, NULL, clock_now) == ESP_OK);
+        char message[sizeof(json) + 20], ids[3][37];
+        for (unsigned i = 0; i < 3; ++i) {
+            strcpy(message, json);
+            snprintf(ids[i], 37, "00000000-0000-4000-8000-%012u", i);
+            memcpy(strstr(message, "11111111-2222-4333-8444-555555555555"), ids[i], 36);
+            assert(pet_message_hub_ingest(message, strlen(message)) == PET_MESSAGE_OK);
+        }
+        /* 3 次真实入队（3 条 received 回执）：每次调用各写一次。 */
+        assert(service_saves == 3);
+        /* 回执确认：3 条 received 各确认一次，每次翻转 confirmed 写一次。 */
+        assert(pet_message_hub_flush_acks() == 3);
+        assert(service_saves == 6);
+        /* 再 flush：无待发回执，不写。 */
+        assert(pet_message_hub_flush_acks() == 0 && service_saves == 6);
+        /* 同值重投（服务端重复投递）使 pending 回执 confirmed 位复位：须写一次。 */
+        strcpy(message, json);
+        memcpy(strstr(message, "11111111-2222-4333-8444-555555555555"), ids[0], 36);
+        assert(pet_message_hub_ingest(message, strlen(message)) == PET_MESSAGE_ERR_DUPLICATE);
+        assert(service_saves == 7);
+        assert(pet_message_hub_flush_acks() == 1 && service_saves == 8);
+        /* 未过期消息再 purge：无变化，零写入；同状态重复 ack 也不写。 */
+        now_epoch = 1794362401;
+        assert(pet_message_hub_purge_expired(now_epoch) == 0 && service_saves == 8);
+        pet_message_view_t first;
+        assert(pet_message_hub_get(ids[0], &first));
+        assert(pet_message_hub_ack(ids[0], PET_MESSAGE_STATE_RECEIVED) == PET_MESSAGE_OK);
+        assert(service_saves == 8);
+        puts("message service: unchanged replays, empty flushes and redundant purges skip flash");
+        return 0;
+    }
+    if (argc > 1 && strcmp(argv[1], "write-coalesce") == 0) {
+        assert(pet_message_hub_init("dodo-01", publish, NULL, clock_now) == ESP_OK);
+        /* 过期清理 + 入队合并在一次 ingest：仅写一次。
+         * first 过期（expiresAt=1794448800）；second 过期更晚（1794452400）。
+         * 在 now=1794448800 时 ingest second：先清 first 再入队 second，
+         * 队列、回执（first rejected + second received）与去重环都在同一次提交落盘。 */
+        char first[sizeof(json)], second[sizeof(json)];
+        strcpy(first, json);
+        memcpy(strstr(first, "11111111-2222-4333-8444-555555555555"),
+               "00000000-0000-4000-8000-000000000001", 36);
+        static const char second_json[] =
+            "{\"schemaVersion\":1,\"type\":\"inbox.message\","
+            "\"eventId\":\"cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee\",\"deviceId\":\"dodo-01\","
+            "\"sentAt\":1794362400,\"expiresAt\":1794452400,\"payload\":{"
+            "\"messageId\":\"00000000-0000-4000-8000-000000000002\",\"source\":\"halo\","
+            "\"eventType\":\"comment.created\",\"priority\":\"normal\",\"title\":\"test\",\"summary\":\"hello\"}}";
+        assert(sizeof(second_json) <= sizeof(second));
+        memcpy(second, second_json, sizeof(second_json));
+        assert(pet_message_hub_ingest(first, strlen(first)) == PET_MESSAGE_OK);
+        assert(service_saves == 1);
+        now_epoch = 1794448800;
+        assert(pet_message_hub_ingest(second, strlen(second)) == PET_MESSAGE_OK);
+        assert(pet_message_hub_depth() == 1 && service_saves == 2);
+        /* 过期清理已随 ingest 写入：同 now 再 purge 无变化、不再写。 */
+        assert(pet_message_hub_purge_expired(now_epoch) == 0 && service_saves == 2);
+        now_epoch = 1794452400;
+        assert(pet_message_hub_purge_expired(now_epoch) == 1 && service_saves == 3);
+        assert(pet_message_hub_purge_expired(now_epoch) == 0 && service_saves == 3);
+        puts("message service: expired purge plus ingest is one snapshot write per call");
         return 0;
     }
     assert(pet_message_hub_init("dodo-01", publish, NULL, clock_now) == ESP_OK);
