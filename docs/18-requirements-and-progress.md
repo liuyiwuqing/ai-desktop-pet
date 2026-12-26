@@ -2004,3 +2004,5 @@ APPEAR-E2E-01 暴露的缺陷：`ApiErrors` 用同一个 `@ExceptionHandler` 收
 边界：TTI 为本机 loopback + headless（无真实网络/数据/设备延迟，非 Lighthouse 口径）；设备渲染帧/语音首句延迟无实机观测，仍未回填；观测采集器新版未部署到目标机、未做逐字节核对（无目标服务器）；未提交/推送/烧录/实机验证。
 
 W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `docs/w0-baseline-report.json`——`python3 tools/w0_baseline.py report --page firmware/build-w0-page/run5.ndjson --format md --write docs/w0-baseline-report.json`（退出码 2：device 缺输入，属预期；报告里路径已改仓库相对路径，不含本机用户名）。
+
+推送：04 提交 `4aff1e3` 已推到 `origin/main`（`d67d4f5..4aff1e3`，`git ls-remote origin main` 与本地 HEAD 同为 `4aff1e3d5e0a6626…`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
