@@ -2061,3 +2061,5 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 测试 `firmware/tests/host/test_key_input.c`：新增 `test_tracker_repeat`（800ms `LONG_PRESS` → 每 200ms `REPEAT` → 长 tick 只补一个 → 释放无短按 → 二次按住重新计时）与 `test_key_repeat_actions`（7 场景 × 3 键矩阵，仅 `MENU+B = NEXT`）；既有 `test_tracker_combo` 中「A 长按后仍按住」的 tick 由 0 改为断言 1 个 `REPEAT`（新语义，B 仍独立短按）。
 - 验证：`bash tools/ci/test_host.sh` exit=0（新增输出 `key tracker: long press then 5Hz repeat, no short on release passed`、`key repeat actions: menu B = next, others none passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`keys.c`/`key_actions.c`/`ui_service.c` 无 warning（构建目录为忽略目录）。
 - 边界：连发只映射菜单内 B=下一项（可连续翻页/调整数值项，数值项每次连发 `adjust_setting` 仍走 `pet_config_submit`，保存中提示「正在保存设置」），未给 TTS 音量等其它场景加连发；BOOT 按钮路径 `pet_growth_input_update` 的按住逻辑未改；实机手感（5Hz 是否过快/过慢）与 HIL 验收待设备；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+
+推送：04 提交 `42f022f` 已推到 `origin/main`（`54299ea..42f022f`，`git ls-remote origin main` 与本地 HEAD 同为 `42f022fe2587eb499554da4edbc29717690f9d5c`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
