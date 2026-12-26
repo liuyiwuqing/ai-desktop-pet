@@ -2046,4 +2046,6 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - `firmware/components/ui_lvgl/CMakeLists.txt`：`ui_sources` 登记 `src/ui_shell.c`。
 - 测试：新增 `firmware/tests/host/test_ui_shell.c`（6 组断言：`test_volume_bounds`、`test_brightness_floor`、`test_sfx_and_idle_brightness`、`test_screen_timeout_cycle`、`test_text_and_unknown`、`test_quick_setting_reach`），其中 `test_quick_setting_reach` 固定了 §7.4 的快捷设置步进语义（静音 ≤1 步、亮度/息屏 ≤2 步；`SETTINGS` 菜单项顺序由 `menu_def` 测试固定）。`tools/ci/test_host.sh` 新增 `test_ui_shell` 段编译运行。
 - 验证：`bash tools/ci/test_host.sh` exit=0（输出 `ui shell: setting step/clamp/cycle/text and quick-setting reach passed`，六预设 `startup table [...]` 与 `write-amplification`/`write-coalesce` 同时通过）；目标构建 `idf.py -C firmware -B build-w1-full … build` exit=0（`ui_shell.c.obj`/`ui_service.c.obj` 编译无 warning），`build-w1-default`、`build-w1-off` 亦 exit=0（构建目录均为忽略目录）。
-- 边界：仅外提「设置调整计算 + 反馈文本」纯逻辑；渲染、场景切换、`pet_config_submit` 调用与保存中门控仍在 `ui_service.c`；未做 §7.4 的菜单直达/连发与降级表（留给 W2）；未改动 `input_arbiter`；未做实机验证；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：仅外提「设置调整计算 + 反馈文本」纯逻辑；渲染、场景切换、`pet_config_submit` 调用与保存中门控仍在 `ui_service.c`；未做 §7.4 的菜单直达/连发与降级表（留给 W2）；未改动 `input_arbiter`；未做实机验证。
+
+推送：04 提交 `69a7718` 已推到 `origin/main`（`367fa6d..69a7718`，`git ls-remote origin main` 与本地 HEAD 同为 `69a7718be6876f4b4334225d74eb8e1cd762e10d`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
