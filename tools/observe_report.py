@@ -99,6 +99,26 @@ def cert_date(text):
         return None
 
 
+def restart_events(samples):
+    """服务端窗口里按 core_started_at 识别容器重建/重启（RestartCount 在容器重建后归零）。
+
+    兼容旧日志：没有 core_started_at 字段时返回空列表并标记 unavailable。
+    """
+    recorded = [s.get('core_started_at') for s in samples if isinstance(s.get('core_started_at'), str) and s['core_started_at']]
+    if not recorded:
+        return {'available': False, 'changes': []}
+    changes = []
+    previous = None
+    for sample in samples:
+        value = sample.get('core_started_at')
+        if not isinstance(value, str) or not value:
+            continue
+        if previous is not None and value != previous:
+            changes.append({'ts': sample['ts'], 'from': previous, 'to': value})
+        previous = value
+    return {'available': True, 'changes': changes}
+
+
 def summarise(rows, interval=900):
     start, stop, samples = split(rows)
     if not samples:
@@ -110,6 +130,7 @@ def summarise(rows, interval=900):
         delta = (parse_ts(after['ts']) - parse_ts(before['ts'])).total_seconds()
         if delta > interval * 2:
             gaps.append({'from': before['ts'], 'to': after['ts'], 'seconds': int(delta)})
+    started = restart_events(samples)
 
     channels = {}
     for sample in samples:
@@ -156,8 +177,11 @@ def summarise(rows, interval=900):
               f'{len(samples)} 条 / 期望 {expected} 条')
     check('无采样断档', not gaps,
           '无断档' if not gaps else f'{len(gaps)} 处断档，最长 {max(g["seconds"] for g in gaps) // 60} 分钟')
-    check('容器未重启', sum(restarts.values()) == 0,
-          f"重启计数 core={restarts['core']} pg={restarts['pg']} mqtt={restarts['mqtt']}")
+    check('容器未重启', sum(restarts.values()) == 0 and not started['changes'],
+          f"重启计数 core={restarts['core']} pg={restarts['pg']} mqtt={restarts['mqtt']}；"
+          + (f"core_started_at 变化 {len(started['changes'])} 次"
+             + (f"（首条 {started['changes'][0]['ts']}）" if started['changes'] else '')
+             if started['available'] else 'core_started_at 未记录（旧日志，按重启计数判定）'))
     check('容器状态正常', not unhealthy,
           '全部 running/healthy' if not unhealthy else f'{len(unhealthy)} 条异常，首条 {unhealthy[0]["ts"]} {unhealthy[0]["field"]}={unhealthy[0]["state"]}')
     check('status 通道可用', not degraded and not missing,
@@ -180,11 +204,13 @@ def summarise(rows, interval=900):
         'window': {'start': samples[0]['ts'], 'end': samples[-1]['ts'], 'span_hours': round(span / 3600, 2),
                    'samples': len(samples), 'expected_samples': expected, 'interval_s': interval,
                    'stop_marker': stop.get('ts') if isinstance(stop, dict) else None},
+        'collector_stamps': collector_stamps(rows),
         'status_channel': channels,
         'degraded_samples': degraded,
         'missing_status_samples': missing,
         'gaps': gaps,
         'restarts': restarts,
+        'core_started_at': started,
         'unhealthy_samples': unhealthy,
         'resources': {
             'disk_avail_kb': {'first': disk_avail[0], 'last': disk_avail[-1], 'min': min(disk_avail)} if disk_avail else None,
@@ -225,12 +251,24 @@ def summarise_device(rows):
     }
 
 
+def collector_stamps(rows):
+    """逐条记录附件：采集器在每条样本里写入的 collector（版本）与 collector_version。"""
+    stamps = {}
+    for row in rows:
+        name = row.get('collector')
+        if isinstance(name, str):
+            stamps[name] = row.get('collector_version')
+    return stamps
+
+
 def render_markdown(report, device=None, source=''):
     window = report['window']
     resources = report['resources']
     lines = [f"## 观测结论：{report['verdict']}", '']
     if source:
         lines += [f"数据源：`{source}`", '']
+    if report.get('collector_stamps'):
+        lines += [f"采集器：{report['collector_stamps']}", '']
     lines += [
         '| 项 | 值 |',
         '| --- | --- |',
@@ -275,7 +313,9 @@ def main():
     parser.add_argument('--format', choices=('md', 'json'), default='md')
     args = parser.parse_args()
     try:
-        report = summarise(load(args.log), args.interval)
+        rows = load(args.log)
+        report = summarise(rows, args.interval)
+        report['collector_stamps'] = collector_stamps(rows)
         device = summarise_device(load(args.device)) if args.device else None
     except (OSError, ValueError) as error:
         print(f'观测日志无法解析: {error}', file=sys.stderr)

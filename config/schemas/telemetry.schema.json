@@ -88,6 +88,16 @@
       "type": "integer",
       "minimum": 0
     },
+    "displayFrames": {
+      "description": "W0 设备渲染帧基线：累计刷新帧数（失败帧 0、P99 口径的观测来源；只增不减，采样差分）。",
+      "type": "integer",
+      "minimum": 0
+    },
+    "displayFailed": {
+      "description": "W0 设备渲染帧基线：失败帧计数（耗时 >=100 ms 或提交/背光失败）。",
+      "type": "integer",
+      "minimum": 0
+    },
     "audioFaulted": {
       "type": "boolean"
     },

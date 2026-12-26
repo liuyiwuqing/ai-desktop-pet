@@ -78,7 +78,10 @@ esp_err_t app_summary_json(const char *device,uint32_t epoch,char *out,size_t ca
     }
 #endif
 #if CONFIG_PET_MODULE_UI_ENABLED
-    pet_ui_metrics_t ui;pet_ui_metrics(&ui);cJSON_AddNumberToObject(root,"displayMaxMs",ui.max_frame_ms);
+    pet_ui_metrics_t ui;pet_ui_metrics(&ui);
+    cJSON_AddNumberToObject(root,"displayMaxMs",ui.max_frame_ms);
+    /* W0 设备渲染帧基线：累计帧数与失败帧（失败 0、P99≤16 ms 的观测来源）。 */
+    cJSON_AddNumberToObject(root,"displayFrames",ui.frames);cJSON_AddNumberToObject(root,"displayFailed",ui.failed_frames);
 #endif
     bool ok=cJSON_PrintPreallocated(root,out,(int)capacity,false);cJSON_Delete(root);
     return ok?ESP_OK:ESP_ERR_INVALID_SIZE;
@@ -163,7 +166,7 @@ esp_err_t app_diagnostics_json(char *out,size_t capacity)
 #if CONFIG_PET_MODULE_UI_ENABLED
     pet_ui_metrics_t ui;pet_ui_metrics(&ui);
     cJSON_AddNumberToObject(r,"displayFrames",ui.frames);cJSON_AddNumberToObject(r,"displayFailed",ui.failed_frames);
-    cJSON_AddNumberToObject(r,"displayMaxMs",ui.max_frame_ms);
+    cJSON_AddNumberToObject(r,"displayMaxMs",ui.max_frame_ms);cJSON_AddNumberToObject(r,"displayLastMs",ui.last_frame_ms);
 #endif
 #if CONFIG_PET_MODULE_AI_ENABLED && CONFIG_PET_MODULE_AUDIO_ENABLED
     pet_ai_agent_snapshot_t ai;

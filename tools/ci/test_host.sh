@@ -472,3 +472,5 @@ build_and_run test_recovery_presenter -I "${presentation_inc}" \
 python3 "${repo_root}/tools/ci/test_build_matrix.py"
 python3 "${repo_root}/tools/ci/test_crash_dump.py"
 python3 "${repo_root}/tools/ci/test_observe_report.py"
+python3 "${repo_root}/tools/ci/test_w0_baseline.py"
+python3 "${repo_root}/tools/ci/check_observe_collectors.py"

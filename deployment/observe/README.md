@@ -4,12 +4,15 @@ ACC-01 的 24 小时观测与后续每轮发布窗口用的两段采集脚本。
 
 此前这两个脚本只存在于服务器上，仓库里只有文档提到它们；因为一次静默的令牌抓取失效（见 [ACC-01 §10.3.3](../../docs/29-acc01-production-deployment-plan.md)）才发现「在跑的东西不受版本控制」。本目录是它们的受控副本。
 
-| 仓库文件 | 目标机路径 | SHA-256（2026-11-24 与在跑版本一致） | 周期 |
+| 仓库文件 | 目标机路径 | SHA-256（2026-12-26 仓库版本，待同步替换） | 周期 |
 | --- | --- | --- | --- |
-| `service_watch.sh` | `~/nexus-observe.sh` | `7402bb39e8b80f0530a8daac8d8d5c8e1881afd6a46fcf0eb007d37db2f336ae` | 900 s |
-| `device_watch.sh` | `~/nexus-device-observe.sh` | `8a0f32142e7d514d27bbc54befaf7ac7ff54a813c584d71cb73994477df3ea7e` | 300 s |
+| `service_watch.sh` | `~/nexus-observe.sh` | `0521f350b8a42f500271a3a2883956163fcdc14dacbba9920a8d1e8274c655f1` | 900 s |
+| `device_watch.sh` | `~/nexus-device-observe.sh` | `00acb2e6f2651d1411434f6634232961c29f3b799f62202ebdc2b3851257c67d` | 300 s |
 
-两个文件与目标机在跑版本**逐字节相同**（`sha256sum` 两侧一致）。改动其中任何一个都必须同时在目标机替换并重算哈希，否则这里的哈希和「受控」两个字就没有意义。
+此前（2026-11-24 窗口）在目标机跑的版本哈希为 `7402bb39…`（service）与 `8a0f3214…`（device），与当时仓库逐字节相同。
+2026-12-26 的改动（`collector`/`collector_version` 每行自报、PID/`--stop`、`device_watch.sh` 的 `DURATION_S`/`DEVICE`/`LOG_FILE`、`service_watch.sh` 的 `core_started_at`）
+已进仓库并在此登记新哈希，**尚未在目标机逐字节替换并核对**（无目标服务器，未部署）。替换后两侧 `sha256sum` 一致才算「受控」；
+`python3 tools/ci/check_observe_collectors.py` 在主机检查里校验本表与仓库文件一致。
 
 ## 启动与停止
 
@@ -18,17 +21,20 @@ ACC-01 的 24 小时观测与后续每轮发布窗口用的两段采集脚本。
 LOG_FILE=$HOME/nexus-observe/observe-acc04-$(date -u +%Y%m%dT%H%MZ).ndjson \
   nohup sh $HOME/nexus-observe.sh >/dev/null 2>&1 </dev/null &
 
-# 设备连通性：5 分钟一条。注意当前版本把设备与日志路径写死为 dodo-1 / device-dodo-1.ndjson，
-# 不读环境变量；换设备要改脚本（见「计划中的改动」）。
+# 设备连通性：5 分钟一条、默认 24 小时窗口（DEVICE / LOG_FILE / INTERVAL_S / DURATION_S 可覆盖；
+# 默认设备 dodo-1、日志 device-dodo-1.ndjson）。
 nohup sh $HOME/nexus-device-observe.sh >/dev/null 2>&1 </dev/null &
 
 # 先自检再正式跑：30 秒窗口、10 秒一条，确认首条样本 status 是双 ready 而不是 unauthorized
 LOG_FILE=/tmp/probe.ndjson DURATION_S=30 INTERVAL_S=10 sh $HOME/nexus-observe.sh
 ```
 
-停止**不要**用 `pkill -f nexus-observe.sh`：远端命令本身含同一字符串，`pkill` 会把自己的 shell 一起杀掉（表现为 `Exit code 255`）。用 `ps -eo pid,cmd | grep 'sh /home/nexus-deploy/nexus-observe.sh'` 找 PID 后 `kill`。
+停止**不要**用 `pkill -f nexus-observe.sh`：远端命令本身含同一字符串，`pkill` 会把自己的 shell 一起杀掉（表现为 `Exit code 255`）。
+两个脚本现在都写 PID 文件（`$HOME/nexus-observe/service-watch.pid` / `device-watch.pid`），用 `sh $HOME/nexus-observe.sh --stop` 或
+`sh $HOME/nexus-device-observe.sh --stop` 按 PID 发 TERM：脚本会写 `stop` 标记、删 PID 文件后退出（`service_watch.sh` 同样收尾写 `stop`）。
+仍可用 `ps -eo pid,cmd | grep 'sh /home/nexus-deploy/nexus-observe.sh'` 找 PID 后 `kill`；手工 `kill` 也会触发 `stop` 标记。
 
-`device_watch.sh` 目前没有结束条件，会一直跑；窗口收尾时需要手动停。
+`device_watch.sh` 现在也有 `DURATION_S`（默认 86400），到期写 `stop` 标记并退出；不再需要手动停。
 
 ## 只读契约
 
@@ -36,7 +42,9 @@ LOG_FILE=/tmp/probe.ndjson DURATION_S=30 INTERVAL_S=10 sh $HOME/nexus-observe.sh
 
 ## 服务端窗口字段
 
-`ts`、`core`/`pg`/`mqtt`（`状态/健康/重启数`，Mosquitto 没有 healthcheck 所以是 `状态/重启数`）、`status`（`/api/v1/status` 原始 JSON）、`disk_avail_kb`/`disk_used_pct`、`pg_conn`、`core_mem`、`mqtt_reconnect_16m`、`http5xx_last200`（openresty access.log 最近 200 行的 5xx **滚动计数**，不是增量）、`https_cert_not_after`/`mqtt_cert_not_after`。
+每条记录都带 `collector`（`service_watch`/`device_watch`）与 `collector_version`（当前 2），旧日志没有这两个键；`tools/observe_report.py` 会把它列在报告顶部。
+
+`ts`、`core`/`pg`/`mqtt`（`状态/健康/重启数`，Mosquitto 没有 healthcheck 所以是 `状态/重启数`）、`core_started_at`（容器 `State.StartedAt`，识别窗口内重建；重启计数重建后归零，以此为准）、`status`（`/api/v1/status` 原始 JSON）、`disk_avail_kb`/`disk_used_pct`、`pg_conn`、`core_mem`、`mqtt_reconnect_16m`、`http5xx_last200`（openresty access.log 最近 200 行的 5xx **滚动计数**，不是增量）、`https_cert_not_after`/`mqtt_cert_not_after`。
 
 ## 结论怎么看
 
@@ -62,8 +70,11 @@ python3 tools/observe_report.py ~/nexus-observe/observe-<窗口>.ndjson \
 | ACC-01 | `observe-20261123T074228Z.ndjson`（97 条） | `sha-230c809…` 基线 | REVIEW：容器与资源平稳，`status` 仅 4 条有效（见 §10.3.3） |
 | ACC-04 | `observe-acc04-20261124T1414Z.ndjson`（进行中） | `acc04-c88957e` | 未到期 |
 
-## 计划中的改动（未落地，落地后同步哈希）
+## 已落地的改动（2026-12-26，仓库侧；目标机替换待做）
 
-- 两个脚本写 PID 文件，`--stop` 子命令代替手工 `kill`，顺带消除 `pkill -f` 自杀风险。
-- `device_watch.sh` 增加 `DURATION_S`，与 `service_watch.sh` 对齐，避免无限循环长期占用；同时把设备与日志路径提成 `DEVICE`/`LOG_FILE`，不再写死 `dodo-1`。
-- `service_watch.sh` 记录容器 `StartedAt`，用于识别窗口内的重建。
+- 两个脚本写 PID 文件（`$HOME/nexus-observe/service-watch.pid`、`device-watch.pid`），`--stop` 子命令代替手工 `kill`，消除 `pkill -f` 自杀风险；TERM/INT 也会写 `stop` 标记收尾。
+- `device_watch.sh` 增加 `DURATION_S`（默认 86400），与 `service_watch.sh` 对齐；设备与日志路径提成 `DEVICE`/`LOG_FILE`（默认仍是 `dodo-1` / `device-dodo-1.ndjson`，换设备不再改脚本）。
+- `service_watch.sh` 记录容器 `core_started_at`（`State.StartedAt`），用于识别窗口内的重建。
+- `tools/ci/check_observe_collectors.py` 在主机检查里校验上表哈希与仓库文件一致；替换目标机后两侧 `sha256sum` 相同再更新「待同步替换」字样。
+
+> 注意：这些改动遵循「先停进程再替换」——原地覆盖正在被 `sh` 读取的脚本会让偏移错位。

@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-26T14:04:04Z",
+  "collectorVersions": {
+    "deployment/observe/service_watch.sh": {
+      "sha256": "0521f350b8a42f500271a3a2883956163fcdc14dacbba9920a8d1e8274c655f1",
+      "bytes": 5359
+    },
+    "deployment/observe/device_watch.sh": {
+      "sha256": "00acb2e6f2651d1411434f6634232961c29f3b799f62202ebdc2b3851257c67d",
+      "bytes": 3598
+    },
+    "tools/observe_report.py": {
+      "sha256": "21499475a526c5925e102167d03c60fcd53d1d2be89049fb3d4b09b5e3b3ec3e",
+      "bytes": 15918
+    },
+    "tools/ci/w0_page_probe.sh": {
+      "sha256": "b058e7e529d310e920abe17b75e827efc4d8003ce68ef6384c3b5d3b8cc633c8",
+      "bytes": 6567
+    }
+  },
+  "inputs": {
+    "buildRoot": "firmware/build-matrix",
+    "deviceLog": null,
+    "deviceLogSha256": null,
+    "pageLog": "firmware/build-w0-page/run5.ndjson",
+    "pageLogSha256": "bd0c60db7f3e388e37fb2148759a580ad2979f44f90501833faa70d32bdff42e"
+  },
+  "image": {
+    "schemaVersion": 1,
+    "collector": "image",
+    "slotName": "ota_0",
+    "slotBytes": 4194304,
+    "partitions": "firmware/partitions/16m.csv",
+    "presets": [
+      {
+        "profile": "default",
+        "appBytes": 2990400,
+        "appSha256": "2e07b7de505868d7595c4c7e891f5d1742ecdf8d26ada363bc6f96380eb97a5b",
+        "slotName": "ota_0",
+        "slotBytes": 4194304,
+        "slotUsedPct": 71.3,
+        "slotMarginBytes": 1203904,
+        "slotMarginPct": 28.7,
+        "elfBytes": 18818132,
+        "modelBytes": 4,
+        "goals": {
+          "max3500000": {
+            "limitBytes": 3500000,
+            "met": true,
+            "gapBytes": 0
+          },
+          "slotMargin20pct": {
+            "limitBytes": 3355443,
+            "met": true,
+            "gapBytes": 0
+          }
+        },
+        "evidencePath": "firmware/build-matrix/default/build-evidence.json",
+        "evidenceSha256": "6bb1b99f6f3306cecb35b8454823e2c2fe4b981783a670d305a5757d94c1f508",
+        "sourceTreeSha256": "edea3c7ce425dd9fafbbecca4be5834bcc9dd8f56510283ececdc8dae4285c12",
+        "sdkconfigSha256": "69f92d76d87d288125e6f51b4223e7da161961695caaf17d96233dea2cbdae5b",
+        "diagnostics": false
+      },
+      {
+        "profile": "voice",
+        "appBytes": 3601584,
+        "appSha256": "316d0f648fa5807f3c4bd7e14ac6cab50068ab990d8545a16f595ac8708969a6",
+        "slotName": "ota_0",
+        "slotBytes": 4194304,
+        "slotUsedPct": 85.9,
+        "slotMarginBytes": 592720,
+        "slotMarginPct": 14.1,
+        "elfBytes": 31807100,
+        "modelBytes": 579215,
+        "goals": {
+          "max3500000": {
+            "limitBytes": 3500000,
+            "met": false,
+            "gapBytes": 101584
+          },
+          "slotMargin20pct": {
+            "limitBytes": 3355443,
+            "met": false,
+            "gapBytes": 246141
+          }
+        },
+        "evidencePath": "firmware/build-matrix/voice/build-evidence.json",
+        "evidenceSha256": "7cfa92d7405f40fb158cf3143997e82f930a177c136b56114d7b94bb76b73acc",
+        "sourceTreeSha256": "3c27116558536d4c3b5dcf2ebb96fde2c09109931f05efb888b8e638008f5bfb",
+        "sdkconfigSha256": "645b2a6b58dbbbd57d4ddb0d669925cbe8ad2218a3e6e2aed0b8ed26e8910f70",
+        "diagnostics": false
+      },
+      {
+        "profile": "full",
+        "appBytes": 3736944,
+        "appSha256": "4d4be3a1ca5a3d7b945fe12e9e9ebe89530456c4b5113887348af6637dc20a96",
+        "slotName": "ota_0",
+        "slotBytes": 4194304,
+        "slotUsedPct": 89.1,
+        "slotMarginBytes": 457360,
+        "slotMarginPct": 10.9,
+        "elfBytes": 32980764,
+        "modelBytes": 579215,
+        "goals": {
+          "max3500000": {
+            "limitBytes": 3500000,
+            "met": false,
+            "gapBytes": 236944
+          },
+          "slotMargin20pct": {
+            "limitBytes": 3355443,
+            "met": false,
+            "gapBytes": 381501
+          }
+        },
+        "evidencePath": "firmware/build-matrix/full/build-evidence.json",
+        "evidenceSha256": "f3f5531d877624ca7484829fe552558cf045e2d4cc4aedaaa62a1b520a041659",
+        "sourceTreeSha256": "edea3c7ce425dd9fafbbecca4be5834bcc9dd8f56510283ececdc8dae4285c12",
+        "sdkconfigSha256": "e4a84ecbe24334cd2b30867fb3167ff384754da4d5b6c2de29f5de9ef5af5991",
+        "diagnostics": true
+      },
+      {
+        "profile": "off",
+        "appBytes": 217664,
+        "appSha256": "ef1b42f8e0de911a2866d5d3f6083d7d9f3c2362c8457ebf731ef3c54e186af8",
+        "slotName": "ota_0",
+        "slotBytes": 4194304,
+        "slotUsedPct": 5.2,
+        "slotMarginBytes": 3976640,
+        "slotMarginPct": 94.8,
+        "elfBytes": 5120044,
+        "modelBytes": 4,
+        "goals": {
+          "max3500000": {
+            "limitBytes": 3500000,
+            "met": true,
+            "gapBytes": 0
+          },
+          "slotMargin20pct": {
+            "limitBytes": 3355443,
+            "met": true,
+            "gapBytes": 0
+          }
+        },
+        "evidencePath": "firmware/build-matrix/off/build-evidence.json",
+        "evidenceSha256": "44963ae3e144521ca7adf47675048960ba3ef292671a2c91327e417c87f0b2a3",
+        "sourceTreeSha256": "edea3c7ce425dd9fafbbecca4be5834bcc9dd8f56510283ececdc8dae4285c12",
+        "sdkconfigSha256": "532dec37f4d946e735395cfc4771f8d8fb33d0f9aaeaca45e23c891de8fab349",
+        "diagnostics": false
+      },
+      {
+        "profile": "tones",
+        "appBytes": 3034704,
+        "appSha256": "7ccc6b7a6f195a86fb28f0b63efe1fbbed8ac8b2cdf142368455fabdfcefdcc4",
+        "slotName": "ota_0",
+        "slotBytes": 4194304,
+        "slotUsedPct": 72.4,
+        "slotMarginBytes": 1159600,
+        "slotMarginPct": 27.6,
+        "elfBytes": 19180892,
+        "modelBytes": 4,
+        "goals": {
+          "max3500000": {
+            "limitBytes": 3500000,
+            "met": true,
+            "gapBytes": 0
+          },
+          "slotMargin20pct": {
+            "limitBytes": 3355443,
+            "met": true,
+            "gapBytes": 0
+          }
+        },
+        "evidencePath": "firmware/build-matrix/tones/build-evidence.json",
+        "evidenceSha256": "cf467817325b6a860b58669ff429009861adaacc8fe017d0b27424e1f83b477e",
+        "sourceTreeSha256": "edea3c7ce425dd9fafbbecca4be5834bcc9dd8f56510283ececdc8dae4285c12",
+        "sdkconfigSha256": "06d3b597c4350fa568d56001822acf543473fce3d0e54ef625d56fd9a7a9e04f",
+        "diagnostics": false
+      },
+      {
+        "profile": "duplex",
+        "appBytes": 3015584,
+        "appSha256": "eba51fe3c40fc94104b649b15f0237196dcc20cbaef39e4e2f5f754d141ce6e6",
+        "slotName": "ota_0",
+        "slotBytes": 4194304,
+        "slotUsedPct": 71.9,
+        "slotMarginBytes": 1178720,
+        "slotMarginPct": 28.1,
+        "elfBytes": 18967352,
+        "modelBytes": 4,
+        "goals": {
+          "max3500000": {
+            "limitBytes": 3500000,
+            "met": true,
+            "gapBytes": 0
+          },
+          "slotMargin20pct": {
+            "limitBytes": 3355443,
+            "met": true,
+            "gapBytes": 0
+          }
+        },
+        "evidencePath": "firmware/build-matrix/duplex/build-evidence.json",
+        "evidenceSha256": "8c0a6ae5998f9153da4719d3e7e1529ce1985048a3088d30d8a887420b80788a",
+        "sourceTreeSha256": "edea3c7ce425dd9fafbbecca4be5834bcc9dd8f56510283ececdc8dae4285c12",
+        "sdkconfigSha256": "18d7512e990b4570dbfaa71c9c8c0272f01fc66a75bf79a8d2fdad157b89234d",
+        "diagnostics": false
+      }
+    ],
+    "missing": []
+  },
+  "device": null,
+  "page": {
+    "schemaVersion": 1,
+    "collector": "firmware/build-w0-page/run5.ndjson",
+    "samples": 3,
+    "firstContentfulPaintMs": {
+      "min": 152,
+      "max": 204
+    },
+    "domContentLoadedMs": {
+      "min": 89,
+      "max": 118
+    },
+    "loadMs": {
+      "min": 148,
+      "max": 174
+    },
+    "ttiMs": {
+      "min": 152,
+      "max": 204
+    },
+    "firstScreenJsBytes": 759692,
+    "firstScreenJsFiles": 6,
+    "firstScreenJsLargest": 295216,
+    "firstScreenJs": [
+      {
+        "path": "/assets/index-5TFfPtLC.js",
+        "bytes": 295216
+      },
+      {
+        "path": "/assets/ConsoleState-C1nfHGWB.js",
+        "bytes": 147922
+      },
+      {
+        "path": "/assets/Select-B9mC2alJ.js",
+        "bytes": 132879
+      },
+      {
+        "path": "/assets/ConsoleForm-BFgxtBuZ.js",
+        "bytes": 79876
+      },
+      {
+        "path": "/assets/TimePicker-Dhi2pYFw.js",
+        "bytes": 72143
+      },
+      {
+        "path": "/assets/Input-31rqiSFj.js",
+        "bytes": 31656
+      }
+    ],
+    "goals": {
+      "js150k": {
+        "limitBytes": 150000,
+        "met": false,
+        "gapBytes": 609692
+      },
+      "tti1500ms": {
+        "limitMs": 1500,
+        "met": true,
+        "measured": true
+      }
+    },
+    "missing": [],
+    "collectorSha256": "bd0c60db7f3e388e37fb2148759a580ad2979f44f90501833faa70d32bdff42e"
+  },
+  "missing": [
+    "device"
+  ],
+  "note": "缺值只列在 missing，不回填、不算达成；数值来源为同口径工具读取的构建证据/观测日志/浏览器探针。"
+}

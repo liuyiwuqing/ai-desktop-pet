@@ -376,6 +376,10 @@ export interface PetTelemetry {
   audioUnderruns?: number;
   inferenceMaxMs?: number;
   displayMaxMs?: number;
+  /** W0 设备渲染帧基线：累计刷新帧数（失败帧 0、P99 口径的观测来源；只增不减，采样差分）。 */
+  displayFrames?: number;
+  /** W0 设备渲染帧基线：失败帧计数（耗时 >=100 ms 或提交/背光失败）。 */
+  displayFailed?: number;
   audioFaulted?: boolean;
   /** 本机 Wi-Fi IPv4 点分十进制；未关联或未取得地址时省略。不含 SSID 或凭据。 */
   wifiIp?: string;

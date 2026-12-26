@@ -358,13 +358,13 @@ GPIO/ADC 采样 → 消抖(30ms) → 事件分类
 
 | 指标 | 基线 | 目标 | 测量方法 |
 | --- | --- | --- | --- |
-| 首屏可交互（管理台设备页） | 324 kB 首屏 JS、需等数据 | ≤ 150 kB、TTI ≤ 1.5 s | Lighthouse/Playwright trace |
+| 首屏可交互（管理台设备页） | 实测（本机 headless + loopback 夹具、无缓存冷加载 3 次）：首屏 JS 759.7 kB（6 个文件，最大入口 295.2 kB）、DOMContentLoaded 89–118 ms、FCP 152–204 ms、可交互（登录框出现）152–204 ms；不含真实网络/数据/设备延迟 | ≤ 150 kB、TTI ≤ 1.5 s | Lighthouse/Playwright trace |
 | 管理台单次操作往返 | 现约 1–2 s（SSE 刷新周期） | P95 ≤ 300 ms | 浏览器性能标记 + CORE 访问日志 |
 | 设备渲染帧耗时 | `max_frame_ms` 待测（<100 ms 报警线） | P99 ≤ 16 ms、失败帧 0 | `pet_ui_metrics` 上报 |
 | 语音端到端首句延迟 | 待测 | P95 ≤ 1.2 s、打断 ≤ 300 ms | 串口打点 |
 | 播放欠载 | 长回答 24 次 | 0 次/10 分钟长回答 | `playback_underruns` |
 | NVS 写放大 | 整份快照每事件一写 | 差分写，写量 ↓ ≥ 80% | 计数器 + 逻辑分析 |
-| 镜像体积（full 预设） | 3,736,944 B（89.1% 槽上限） | 二选一：≤ 3,500,000 B（减 ≥237 KB）与槽余量 ≥ 20%（≤3,355,443 B，减 ≥381 KB）不并称 | `firmware/build-matrix/full/build-evidence.json`（`artifacts[].bytes`） |
+| 镜像体积（full 预设） | 3,736,944 B（89.1% 槽上限；槽余量 10.9%） | 二选一：≤ 3,500,000 B（减 ≥237 KB）与槽余量 ≥ 20%（≤3,355,443 B，减 ≥381 KB）不并称 | `firmware/build-matrix/full/build-evidence.json`（`artifacts[].bytes`） |
 
 **“99%”落点**：若以“关键路径中可优化的非必要等待/开销”计，目标为**消除 ≥ 99% 的可消除开销**（如首屏 JS 再降 ≥ 50%、帧失败 0、欠载 0、写放大 ≥ 80%）；对应“性能提升 99%”表述可在验收时换算为主指标（如首屏 TTI）的量化改善并注明口径，不混算不同指标。
 

@@ -8,6 +8,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'tools/observe_report.py'
+sys.path.insert(0, str(ROOT / 'tools'))
+import observe_report as OBS  # noqa: E402
 READY = {'schemaVersion': 1, 'mqtt': 'ready', 'mqttError': '', 'database': 'ready'}
 
 
@@ -109,6 +111,33 @@ class ObserveReportTests(unittest.TestCase):
             self.assertIn('查询失败 1', result.stdout)
             self.assertIn("'online': 'true'", result.stdout)
             self.assertIn('离线样本 | 1 条', result.stdout)
+
+
+
+class CollectorVersioningTest(unittest.TestCase):
+    def test_collector_stamps_collected(self):
+        rows = [{'ts': '2026-12-26T00:00:00Z', 'collector': 'service_watch', 'collector_version': 2,
+                 'core': 'running/healthy/0', 'core_started_at': '2026-12-26T00:00:00Z', 'status': {'mqtt': 'ready', 'database': 'ready'}},
+                {'ts': '2026-12-26T00:15:00Z', 'collector': 'service_watch', 'collector_version': 2,
+                 'core': 'running/healthy/0', 'core_started_at': '2026-12-26T00:00:00Z', 'status': {'mqtt': 'ready', 'database': 'ready'}}]
+        report = OBS.summarise(rows, 900)
+        self.assertEqual(report['collector_stamps'], {'service_watch': 2})
+
+    def test_started_at_change_counts_as_restart_even_when_counters_zero(self):
+        rows = [{'ts': '2026-12-26T00:00:00Z', 'core': 'running/healthy/0', 'core_started_at': '2026-12-26T00:00:00Z', 'status': {'mqtt': 'ready', 'database': 'ready'}},
+                {'ts': '2026-12-26T00:15:00Z', 'core': 'running/healthy/0', 'core_started_at': '2026-12-26T00:20:00Z', 'status': {'mqtt': 'ready', 'database': 'ready'}}]
+        report = OBS.summarise(rows, 900)
+        self.assertEqual(len(report['core_started_at']['changes']), 1)
+        restart = next(c for c in report['checks'] if c['name'] == '容器未重启')
+        self.assertFalse(restart['ok'])
+
+    def test_without_started_at_falls_back_and_marks_unavailable(self):
+        rows = [{'ts': '2026-12-26T00:00:00Z', 'core': 'running/healthy/0', 'status': {'mqtt': 'ready', 'database': 'ready'}}]
+        report = OBS.summarise(rows, 900)
+        self.assertFalse(report['core_started_at']['available'])
+        restart = next(c for c in report['checks'] if c['name'] == '容器未重启')
+        self.assertTrue(restart['ok'])
+        self.assertIn('未记录', restart['detail'])
 
 
 if __name__ == '__main__':

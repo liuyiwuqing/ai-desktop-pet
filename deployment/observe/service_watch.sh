@@ -1,18 +1,43 @@
 #!/bin/sh
-# ACC-01 24 小时观测：每 15 分钟记录一次，只读，不输出令牌。
+# ACC-01 24 小时观测：每 INTERVAL_S 记录一次，只读，不输出令牌。
 # 令牌优先从受保护凭据文件读取，兼容旧的 NEXUS_ADMIN_TOKEN 环境变量。
+#
+# 环境变量：LOG_FILE / DURATION_S（默认 86400）/ INTERVAL_S（默认 900）/ PID_FILE
+# 子命令：--stop  读取 PID 文件并发送 TERM（替代 pkill -f，避免误杀远端命令自己的 shell）。
 set -u
 
-DIR="$HOME/nexus-observe"
+DIR="${OBSERVE_DIR:-$HOME/nexus-observe}"
 mkdir -p "$DIR"
 chmod 700 "$DIR"
+PID_FILE="${PID_FILE:-$DIR/service-watch.pid}"
+COLLECTOR_VERSION=2
+
+if [ "${1:-}" = "--stop" ]; then
+  if [ -r "$PID_FILE" ]; then
+    PID=$(cat "$PID_FILE" 2>/dev/null)
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+      kill "$PID" 2>/dev/null || true
+      echo "stopped service_watch pid=$PID"
+    else
+      echo "service_watch not running (stale pid=${PID:-?})"
+    fi
+    rm -f "$PID_FILE"
+  else
+    echo "no pid file: $PID_FILE"
+  fi
+  exit 0
+fi
+
 LOG="${LOG_FILE:-$DIR/observe-acc01.ndjson}"
 DURATION=${DURATION_S:-86400}
 INTERVAL=${INTERVAL_S:-900}
 END=$(( $(date +%s) + DURATION ))
-printf '{"ts":"%s","event":"start","duration_s":%s,"interval_s":%s,"log":"%s"}\n' "$(date -u +%FT%TZ)" "$DURATION" "$INTERVAL" "$LOG" >> "$LOG"
+printf '%s\n' "$$" > "$PID_FILE"
+STOP=0
+trap 'STOP=1' TERM INT
+printf '{"ts":"%s","event":"start","collector":"service_watch","collector_version":%s,"duration_s":%s,"interval_s":%s,"log":"%s"}\n' "$(date -u +%FT%TZ)" "$COLLECTOR_VERSION" "$DURATION" "$INTERVAL" "$LOG" >> "$LOG"
 
-while [ "$(date +%s)" -lt "$END" ]; do
+while [ "$STOP" = 0 ] && [ "$(date +%s)" -lt "$END" ]; do
   TS=$(date -u +%FT%TZ)
   PROJECT=nexus-production
   CORE_ID=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=core")
@@ -21,6 +46,7 @@ while [ "$(date +%s)" -lt "$END" ]; do
 
   if [ -n "$CORE_ID" ]; then
     CORE=$(docker inspect "$CORE_ID" --format '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}/{{.RestartCount}}' 2>/dev/null)
+    CORE_STARTED_AT=$(docker inspect "$CORE_ID" --format '{{.State.StartedAt}}' 2>/dev/null)
     CORE_MEM=$(docker stats --no-stream --format '{{.MemUsage}}' "$CORE_ID" 2>/dev/null | tr -d '"')
     MQ_RECONNECT=$(docker logs --since 16m "$CORE_ID" 2>&1 | grep -ci reconnect || true)
     # docker cp 的输出是 tar 流，原先用 awk 在流里抓 "token" 依赖 JSON 排版；排版一变就取到空值，
@@ -43,6 +69,7 @@ while [ "$(date +%s)" -lt "$END" ]; do
     unset TOKEN
   else
     CORE=missing
+    CORE_STARTED_AT=
     CORE_MEM=
     MQ_RECONNECT=0
     STATUS=
@@ -66,16 +93,20 @@ while [ "$(date +%s)" -lt "$END" ]; do
     MQ=missing
   fi
 
+  if [ -n "$PID_FILE" ]; then printf '%s\n' "$$" > "$PID_FILE"; fi
   DISK_AVAIL=$(df -Pk / | awk 'NR==2{printf "%s", $4}')
   DISK_PCT=$(df -Pk / | awk 'NR==2{gsub("%","",$5); printf "%s", $5}')
   HTTP5XX=$(docker exec openresty sh -c 'tail -n 200 /www/sites/pet/log/access.log' 2>/dev/null | awk '$9 ~ /^5/ {c++} END{print c+0}')
   HTTPS_CERT=$(echo | openssl s_client -connect 127.0.0.1:443 -servername pet.muyin.site 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
   MQTT_CERT=$(echo | openssl s_client -connect 127.0.0.1:8883 -servername pet.muyin.site 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
 
-  printf '{"ts":"%s","core":"%s","pg":"%s","mqtt":"%s","status":%s,"disk_avail_kb":%s,"disk_used_pct":%s,"pg_conn":%s,"core_mem":"%s","mqtt_reconnect_16m":%s,"http5xx_last200":%s,"https_cert_not_after":"%s","mqtt_cert_not_after":"%s"}\n' \
-    "$TS" "$CORE" "$PG" "$MQ" "$STATUS" "${DISK_AVAIL:-null}" "${DISK_PCT:-null}" "${PG_CONN:-null}" "${CORE_MEM:-}" "${MQ_RECONNECT:-0}" "${HTTP5XX:-0}" "${HTTPS_CERT:-}" "${MQTT_CERT:-}" >> "$LOG"
+  printf '{"ts":"%s","collector":"service_watch","collector_version":%s,"core":"%s","core_started_at":"%s","pg":"%s","mqtt":"%s","status":%s,"disk_avail_kb":%s,"disk_used_pct":%s,"pg_conn":%s,"core_mem":"%s","mqtt_reconnect_16m":%s,"http5xx_last200":%s,"https_cert_not_after":"%s","mqtt_cert_not_after":"%s"}\n' \
+    "$TS" "$COLLECTOR_VERSION" "$CORE" "${CORE_STARTED_AT:-}" "$PG" "$MQ" "$STATUS" "${DISK_AVAIL:-null}" "${DISK_PCT:-null}" "${PG_CONN:-null}" "${CORE_MEM:-}" "${MQ_RECONNECT:-0}" "${HTTP5XX:-0}" "${HTTPS_CERT:-}" "${MQTT_CERT:-}" >> "$LOG"
 
-  sleep "$INTERVAL"
+  [ "$STOP" = 0 ] && sleep "$INTERVAL" &
+  wait $! 2>/dev/null || true
 done
+
+rm -f "$PID_FILE"
 
 printf '{"ts":"%s","event":"stop"}\n' "$(date -u +%FT%TZ)" >> "$LOG"
