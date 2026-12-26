@@ -2088,3 +2088,16 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 边界：本次只收敛「输入降级表」（摇杆/三键/BOOT，§4 输入容错行 + §7.3 降级覆盖）；语音/网络/显示/传感器四类降级仍由各自模块已有行为承担（如 AI 不可用仍走按键与菜单、断网仍走本地成长/小游戏，未在本项改动）；实机故障注入（摇杆拔线/按键短路）未做；`PET_UI_SCENE_SLEEP` 在三键路径不可达（`input_arbiter` 无 sleep 状态）为既有事实，未在本项改动；**未提交/未推送**（本次连同台账一并提交后核对远程）。
 
 推送：04 提交 `783d8ad` 已推到 `origin/main`（`3069672..783d8ad`，`git ls-remote origin main` 与本地 HEAD 同为 `783d8ad83b4ba51eb433286f4259d5f7cd6b33a2`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## ARCH-REFACTOR-01 · W2 C 短按会话 / C 长按静音行为回归（2026-12-26，本地验证）
+
+按 `32-architecture-refactoring-plan.md` §6.2 矩阵与「C=语音/静音，长按恒静音」设计原则，为 C 键的会话/静音语义补端到端回归用例（追踪器产生事件 → 场景动作表映射）：
+
+- `firmware/tests/host/test_key_input.c`：新增 `test_c_session_mute_regression`——
+  1. 待机短按 C：追踪器稳定释放产生 `SHORT_PRESS(VOICE)` → `HOME` 映射 `START_TALK`（开始对话）；
+  2. 待机长按 C：800ms 产生 `LONG_PRESS(VOICE)` → `HOME` 映射 `MUTE_TOGGLE`（静音切换），释放不补发短按；
+  3. AI 会话中短按 C=`INTERRUPT_TTS`、长按 C=`MUTE_TOGGLE`、A 短按=`END_TALK`；
+  4. 不变量：`HOME/MENU/AI_TALK/TTS_PLAYBACK` 四场景长按 C 恒为 `MUTE_TOGGLE`；`MESSAGE` 按矩阵为 `MESSAGE_CLEAR`、`SLEEP` 为 `SCREEN_OFF`、`SCREEN_OFF` 为 `NONE`；
+  5. 非待机场景短按 C 沿用矩阵（消息=播报本条、菜单=开始对话、播报=重播、睡眠=静音对话、息屏=点亮+对话）。
+- 验证：`bash tools/ci/test_host.sh` exit=0（新增输出 `key actions: C short = session/talk, C long = mute (all non-off scenes), null = passed`，`key actions: scene x key mapping matrix passed` 同时通过）。本项只改测试文件，目标构建无改动（沿用上一项 `783d8ad` 的 default/full/off 构建结果）。
+- 边界：主机侧验证矩阵语义与「长按 C 恒静音」的 5 场景不变量，**不能替代**实机 HIL（三键接线、触感、C 长按在真实 AI 会话中的静音/打断时序、消息场景长按清除）；`PET_UI_SCENE_SLEEP` 在三键路径仍不可达（`input_arbiter` 无 sleep 状态，既有事实，本项未改）；**未提交/未推送**（本次连同台账一并提交后核对远程）。
