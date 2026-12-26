@@ -115,12 +115,59 @@ static void test_acc05_ordering(void)
     assert(order[0] == 2); /* settings 在表内最后声明但无前驱，仍排第一 */
 }
 
+/* 组合根启动表（app_startup.c）子集校验：按预设注入 CONFIG_* 后，表必须无环、
+ * 无前驱缺失、无自依赖，且 settings 先于使用 device_id 的 message_hub/growth_sync。
+ * 通过 -DAPP_STARTUP_PROFILE 区分六预设；各预设的 CONFIG_* 由测试脚本按
+ * firmware/profiles 下同名 defaults 注入。 */
+#include "app_startup.h"
+
+#ifndef APP_STARTUP_PROFILE
+#define APP_STARTUP_PROFILE "host"
+#endif
+
+static void test_app_startup_table(void)
+{
+    size_t count = 0;
+    const pet_startup_item_t *items = app_startup_items(&count);
+    assert(items != NULL && count > 0 && count <= PET_STARTUP_MAX);
+    uint8_t order[PET_STARTUP_MAX];
+    assert(pet_startup_plan(items, count, order, sizeof(order)) == ESP_OK);
+    size_t settings_at = count, message_at = count, growth_sync_at = count, net_at = count;
+    for (size_t k = 0; k < count; ++k) {
+        const char *name = items[order[k]].name;
+        if (strcmp(name, "settings") == 0) settings_at = k;
+        if (strcmp(name, "message_hub") == 0) message_at = k;
+        if (strcmp(name, "growth_sync") == 0) growth_sync_at = k;
+        if (strcmp(name, "net") == 0) net_at = k;
+        /* 任何项的 required 为真失败会阻断后续；可选服务均为 required=false。 */
+        if (strcmp(name, "event_bus") != 0 && strcmp(name, "settings") != 0)
+            assert(items[order[k]].required == false);
+    }
+    assert(settings_at < count); /* settings 必须存在于本预设 */
+    if (message_at < count) assert(settings_at < message_at);   /* ACC-05 回归 */
+    if (growth_sync_at < count) assert(settings_at < growth_sync_at);
+    if (net_at < count) {
+        /* net 依赖 message_hub/growth_sync（存在时）且在其之后。 */
+        for (size_t k = 0; k < count; ++k) {
+            const char *name = items[order[k]].name;
+            if (strcmp(name, "message_hub") == 0) assert(k < net_at);
+            if (strcmp(name, "growth_sync") == 0) assert(k < net_at);
+        }
+    }
+    /* 事件总线必须最先。 */
+    assert(strcmp(items[order[0]].name, "event_bus") == 0);
+    printf("startup table [%s]: items=%zu order=", APP_STARTUP_PROFILE, count);
+    for (size_t k = 0; k < count; ++k) printf("%s%s", k ? ">" : "", items[order[k]].name);
+    putchar('\n');
+}
+
 int main(void)
 {
     test_order_and_degrade();
     test_required_failure_propagates();
     test_cycle_missing_and_self();
     test_acc05_ordering();
+    test_app_startup_table();
     puts("startup: topology, cycle, missing-dep, degrade and ACC-05 ordering passed");
     return 0;
 }

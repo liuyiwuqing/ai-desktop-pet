@@ -2017,3 +2017,16 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 边界：A 方案只改写入**次数**（同值重投/空 flush/无变化 purge/同状态 ack 归零，单次调用内多状态变更合并为一次），不改变单次 blob 写入体积（未做 B 方案的增量日志/压缩）；未做跨调用延迟合并（不引入 tick 延迟，掉电语义与逐次提交一致）；24 h 实机写计数观测（`msgStoreSaves/msgStoreBytes`）与方案 §7「NVS 写放大」行待目标设备回填；**未提交/未推送**（本次连同台账一并提交后核对远程）。
 
 推送：04 提交 `d2ce0b0` 已推到 `origin/main`（`c7dfc6d..d2ce0b0`，`git ls-remote origin main` 与本地 HEAD 同为 `d2ce0b0a8276268…`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## ARCH-REFACTOR-01 · W1/O2 启动表依赖声明 + 六预设拓扑校验（2026-12-26，本地验证）
+
+按 `32-architecture-refactoring-plan.md` §1.3 补齐组合根启动表的前驱声明与主机六预设校验：
+
+- `firmware/main/app/app_startup.c`：修复无前驱项误把 `event_bus`/`settings` 自身数组当 `deps` 导致的自依赖（改为显式 `NULL,0`）；补全声明：
+  - `event_bus`、`settings` 均 `required=true` 且无前驱（topo 首项固定 `event_bus`）；
+  - `ui_ai`（UI 侧 AI 会话入口，依赖 `settings`、`event_bus` 及 `ai`（AI&&AUDIO 时））、`ota`（`settings,net`）、`ota_remote`（`settings,net,ota`）、`control`（`settings,event_bus`）、`servo`（`settings,event_bus`）；`net` 依赖 `settings,message_hub,growth_sync`；`ai` 依赖 `settings,event_bus`。
+  - 可选服务均 `required=false`（失败只降级，不阻断 `/diagnostics` 与后续项）。
+- `firmware/tests/host/test_startup.c`：新增 `test_app_startup_table`——校验 `app_startup_items` 子集无环、无前驱缺失、无自依赖、`settings` 先于 `message_hub`/`growth_sync`、`event_bus` 最先、除 `event_bus`/`settings` 外 `required=false`；打印实际拓扑序。新增 `firmware/tests/host/support/startup/sdkconfig.h` 桩。
+- `tools/ci/test_host.sh`：`test_startup` 链接 `app_startup.c`；新增 `default/voice/full/off/tones/duplex` 六预设循环：若存在 `firmware/build-matrix/<preset>/sdkconfig`（真实生成配置，含 Kconfig default y 的隐式开关）以其 `CONFIG_PET_*` 注入 `-D`，否则回退解析 `profiles/<preset>.defaults`+`sdkconfig.defaults`；逐预设编译同一张 `app_startup.c` 子集并运行 `test_app_startup_table`。
+- 验证：`bash tools/ci/test_host.sh` exit=0。六预设拓扑序（主机实跑）：`default/voice/tones` 12 项（含 `growth>message_hub>growth_sync>net>ai>ui_ai>ota`）、`full` 16 项（另含 `climate>...>ota_remote>control>servo`）、`duplex` 11 项（AI 关闭无 `ai`，`ui_ai` 依赖 `settings,event_bus`）、`off` 5 项（仅 `event_bus>settings>behavior>focus>ui`）。目标构建：`idf.py` 六预设（含 full+diagnostic+临时测试 OTA 公钥）全部 exit=0，产物在忽略目录（default 3,006,368 B、voice 3,604,624 B、tones 3,050,640 B、duplex 3,030,672 B、full 3,757,408 B、off 见构建日志）。
+- 边界：启动表目前只做**依赖声明 + 拓扑校验 + `startup order:` 日志**，`app.c` 仍按线性 `#if` 顺序执行（未切换为按表执行）；`ui_ai`/`control`/`servo` 为依赖声明项（app.c 中对应 `ui`/`EXT_DEVICE_CONTROL`/`EXT_SERVO` 代码块），尚无独立函数指针；未做 24 h 观测与实机启动验证；`build-matrix/<preset>/sdkconfig` 不存在时回退只覆盖显式开关（主机 CI 无 build-matrix 时 default 子集缺 Kconfig 默认 y 项，但拓扑校验仍通过）。

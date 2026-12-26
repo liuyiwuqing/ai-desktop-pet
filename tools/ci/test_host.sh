@@ -404,8 +404,62 @@ build_and_run test_input_arbiter \
 build_and_run test_startup \
     -I "${repo_root}/firmware/tests/host/support" -I "${contracts_inc}" \
     -I "${repo_root}/firmware/components/core/include" \
+    -I "${repo_root}/firmware/main/app" \
+    -I "${repo_root}/firmware/tests/host/support/startup" \
     "${repo_root}/firmware/components/core/src/startup.c" \
+    "${repo_root}/firmware/main/app/app_startup.c" \
     "${repo_root}/firmware/tests/host/test_startup.c"
+
+# 组合根启动表六预设拓扑校验（ARCH 方案 §1.3）：按 firmware/profiles/*.defaults
+# 注入同一组 CONFIG_*，逐预设编译同一张 app_startup.c 子集并校验拓扑序/依赖。
+# 预设的 modules 开关多数依赖 Kconfig default y（profiles/*.defaults 只显式写
+# opt-in/opt-out 项）；若存在预设已生成的 sdkconfig（build-matrix 目录），一并
+# 读取其中的 CONFIG_PET_* 值，得到与该预设一致的真实开关集。
+startup_profile_flags() {
+    local profile="$1" line
+    local generated="${repo_root}/firmware/build-matrix/${profile}/sdkconfig"
+    if [[ -f "${generated}" ]]; then
+        while IFS= read -r line; do
+            line="${line%$'\r'}"
+            case "${line}" in
+                "CONFIG_PET_"*=y) printf -- '-D%s=1\n' "${line%%=*}" ;;
+                "# CONFIG_PET_"*" is not set")
+                    local disabled="${line#\# }"
+                    disabled="${disabled% is not set}"
+                    printf -- '-D%s=0\n' "${disabled}"
+                    ;;
+            esac
+        done < <(cat "${generated}")
+        return
+    fi
+    while IFS= read -r line; do
+        line="${line%$'\r'}"
+        case "${line}" in
+            "CONFIG_"*=y) printf -- '-D%s=1\n' "${line%%=*}" ;;
+            "# CONFIG_"*" is not set")
+                config_name="${line#\# }"
+                config_name="${config_name% is not set}"
+                printf -- '-D%s=0\n' "${config_name}"
+                ;;
+        esac
+    done < <(cat "${repo_root}/firmware/profiles/${profile}.defaults" \
+                 "${repo_root}/firmware/sdkconfig.defaults")
+}
+for startup_profile in default voice full off tones duplex; do
+    startup_flags=(-DAPP_STARTUP_PROFILE="\"${startup_profile}\"")
+    while IFS= read -r startup_flag; do
+        [ -n "${startup_flag}" ] && startup_flags+=("${startup_flag}")
+    done < <(startup_profile_flags "${startup_profile}")
+    build_and_run "test_startup_${startup_profile}" \
+        -I "${repo_root}/firmware/tests/host/support" -I "${contracts_inc}" \
+        -I "${repo_root}/firmware/components/core/include" \
+        -I "${repo_root}/firmware/main/app" \
+        -I "${repo_root}/firmware/tests/host/support/startup" \
+        "${startup_flags[@]}" \
+        "${repo_root}/firmware/components/core/src/startup.c" \
+        "${repo_root}/firmware/main/app/app_startup.c" \
+        "${repo_root}/firmware/tests/host/test_startup.c"
+done
 
 build_and_run test_ambient_light \
     -I "${hal_inc}" \
