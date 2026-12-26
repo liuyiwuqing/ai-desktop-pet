@@ -168,6 +168,143 @@ static void test_quick_setting_reach(void)
     assert(input.selection != PET_UI_SETTINGS_SCREEN_TIMEOUT_INDEX);
 }
 
+static void test_idle_dim_and_timeout(void)
+{
+    /* 两段亮度：未到静置阈值不压暗；超过待机亮度也不提升；专注值守立即压暗。 */
+    assert(pet_ui_shell_idle_brightness(80, 30, false) == 80);
+    assert(pet_ui_shell_idle_brightness(80, 30, true) == 30);
+    assert(pet_ui_shell_idle_brightness(20, 30, true) == 20);
+    assert(pet_ui_shell_idle_brightness(80, 100, true) == 80);
+    assert(pet_ui_shell_idle_brightness(80, 30, true) <= 80);
+
+    /* 息屏超时：未达阈值 false；达到阈值 true；息屏中/关闭(false) 恒 false。 */
+    assert(!pet_ui_shell_screen_timeout_due(false, 60, 1000, 1000 + 59999));
+    assert(pet_ui_shell_screen_timeout_due(false, 60, 1000, 1000 + 60000));
+    assert(pet_ui_shell_screen_timeout_due(false, 60, 1000, 1000 + 60001));
+    assert(!pet_ui_shell_screen_timeout_due(true, 60, 1000, 1000 + 60000));
+    assert(!pet_ui_shell_screen_timeout_due(false, 0, 1000, 1000 + 999999));
+    /* 32 位时间回绕安全：差值运算在无符号下仍按经过时间比较。 */
+    assert(pet_ui_shell_screen_timeout_due(false, 30, 0xFFFFFF00u, 0xFFFFFF00u + 30000u));
+}
+
+static void test_screen_activity_state(void)
+{
+    /* 屏幕状态机：事件重置静置计时；息屏唤醒并强制整帧重绘；亮屏不重复置 home_rendered。 */
+    pet_ui_screen_state_t s = {false, true, 0};
+    s = pet_ui_shell_screen_activity(s, 500);
+    assert(!s.screen_off && s.home_rendered && s.last_activity_ms == 500);
+    s.screen_off = true;
+    s = pet_ui_shell_screen_activity(s, 900);
+    assert(!s.screen_off && !s.home_rendered && s.last_activity_ms == 900);
+    /* 幂等：再次交互只刷新计时时间。 */
+    s.home_rendered = true;
+    s = pet_ui_shell_screen_activity(s, 1200);
+    assert(!s.screen_off && s.home_rendered && s.last_activity_ms == 1200);
+    /* 息屏且已是待重绘状态：唤醒结果一致。 */
+    pet_ui_screen_state_t off = {true, false, 10};
+    off = pet_ui_shell_screen_activity(off, 2000);
+    assert(!off.screen_off && !off.home_rendered && off.last_activity_ms == 2000);
+}
+
+static void test_privacy_badge(void)
+{
+    char text[PET_UI_BADGE_MAX];
+    pet_ui_badge_state_t s;
+    memset(&s, 0, sizeof(s));
+    /* 默认无内容。 */
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "") == 0);
+    /* 免打扰 / 静音组合。 */
+    s.dnd = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "免打扰") == 0);
+    s.muted = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "静音 · 免打扰") == 0);
+    s.ai_available = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "静音 · 免打扰") == 0);
+    s.dnd = false;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "语音已静音") == 0);
+    s.ai_available = false;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "静音 · 语音未启用") == 0);
+    /* 采集/播放状态。 */
+    memset(&s, 0, sizeof(s));
+    s.ai_available = true;
+    s.capture_active = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "麦克风已开启") == 0);
+    s.capture_active = false;
+    s.playback_active = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "") == 0); /* 无消息展示时不显示“正在播放回复” */
+    s.message_visible = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "正在播放回复") == 0);
+    /* 故障/停止音频优先于静音/采集。 */
+    s.faulted = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "音频异常 · 请重启") == 0);
+    s.faulted = false;
+    s.policy_pending = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "正在停止音频…") == 0);
+    /* AI 主画面可见且完整状态：角标清空（含故障）。 */
+    memset(&s, 0, sizeof(s));
+    s.ai_available = true;
+    s.ai_ready = true;
+    s.ai_view_visible = true;
+    s.ai_state = PET_AI_SPEAKING;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "") == 0);
+    s.ai_state = PET_AI_IDLE;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "") == 0);
+    s.muted = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "") == 0);
+    /* AI 主画面隐藏：保留完整文本。 */
+    s.ai_view_visible = false;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "语音已静音") == 0);
+    /* 成长空间可见：短文本，覆盖长文本。 */
+    memset(&s, 0, sizeof(s));
+    s.space_visible = true;
+    s.ai_available = true;
+    s.muted = true;
+    s.dnd = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "静音·勿扰") == 0);
+    s.dnd = false;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "语音已静音") == 0);
+    s.muted = false;
+    s.policy_pending = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "正在停止音频") == 0);
+    s.policy_pending = false;
+    s.faulted = true;
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, text, sizeof(text)), "音频异常") == 0);
+    /* 空缓冲/NULL 安全。 */
+    assert(strcmp(pet_ui_shell_privacy_badge(&s, NULL, 0), "") == 0);
+    assert(strcmp(pet_ui_shell_privacy_badge(NULL, text, sizeof(text)), "") == 0);
+}
+
+static void test_voice_page_visibility(void)
+{
+    assert(pet_ui_shell_voice_page_visible(true, PET_MENU_AI, false, true));
+    assert(!pet_ui_shell_voice_page_visible(true, PET_MENU_ROOT, false, true));
+    assert(!pet_ui_shell_voice_page_visible(true, PET_MENU_SETTINGS, true, true));
+    assert(!pet_ui_shell_voice_page_visible(false, PET_MENU_AI, false, true));
+    assert(pet_ui_shell_voice_page_visible(false, PET_MENU_ROOT, true, true));
+    /* 无成长模块时语音页恒显示。 */
+    assert(pet_ui_shell_voice_page_visible(false, PET_MENU_ROOT, false, false));
+    assert(pet_ui_shell_voice_page_visible(true, PET_MENU_ROOT, false, false));
+}
+
+static void test_setting_value_text(void)
+{
+    pet_config_t config = base_config();
+    char text[PET_UI_TEXT_MAX];
+    assert(pet_ui_shell_setting_value_text(&config, PET_MENU_VOLUME_UP, text, sizeof(text)));
+    assert(strcmp(text, "当前音量 50") == 0);
+    assert(pet_ui_shell_setting_value_text(&config, PET_MENU_BRIGHTNESS_DOWN, text, sizeof(text)));
+    assert(strcmp(text, "当前亮度 50") == 0);
+    assert(pet_ui_shell_setting_value_text(&config, PET_MENU_SFX_DOWN, text, sizeof(text)));
+    assert(strcmp(text, "当前提示音 50") == 0);
+    assert(pet_ui_shell_setting_value_text(&config, PET_MENU_IDLE_BRIGHTNESS, text, sizeof(text)));
+    assert(strcmp(text, "待机亮度 50") == 0);
+    assert(pet_ui_shell_setting_value_text(&config, PET_MENU_SCREEN_TIMEOUT, text, sizeof(text)));
+    assert(strcmp(text, "息屏 60 秒 · 0 为关闭") == 0);
+    assert(!pet_ui_shell_setting_value_text(&config, PET_MENU_ABOUT, text, sizeof(text)));
+    assert(text[0] == '\0');
+    assert(!pet_ui_shell_setting_value_text(NULL, PET_MENU_VOLUME_UP, text, sizeof(text)));
+}
+
 int main(void)
 {
     test_volume_bounds();
@@ -176,6 +313,11 @@ int main(void)
     test_screen_timeout_cycle();
     test_text_and_unknown();
     test_quick_setting_reach();
-    puts("ui shell: setting step/clamp/cycle/text and quick-setting reach passed");
+    test_idle_dim_and_timeout();
+    test_screen_activity_state();
+    test_privacy_badge();
+    test_voice_page_visibility();
+    test_setting_value_text();
+    puts("ui shell: setting step/clamp/cycle/text, quick-setting reach, display state and privacy badge passed");
     return 0;
 }

@@ -1,6 +1,7 @@
 #include "growth_view.h"
 #include <inttypes.h>
 #include <string.h>
+#include "ui_shell.h"
 static lv_obj_t *label(lv_obj_t *root, int y, const lv_font_t *font, uint32_t color)
 {
     lv_obj_t *obj = lv_label_create(root);
@@ -162,11 +163,10 @@ void pet_growth_view_ui_show(pet_growth_view_ui_t *v, const pet_growth_view_t *s
             }
             if(!pending && (!feedback||!*feedback)) {
                 const pet_config_t *c=&v->settings;
-                if(choice==PET_MENU_VOLUME_UP||choice==PET_MENU_VOLUME_DOWN)lv_label_set_text_fmt(v->action,"当前音量 %u",c->volume);
-                if(choice==PET_MENU_BRIGHTNESS_UP||choice==PET_MENU_BRIGHTNESS_DOWN)lv_label_set_text_fmt(v->action,"当前亮度 %u",c->brightness);
-                if(choice==PET_MENU_SFX_UP||choice==PET_MENU_SFX_DOWN)lv_label_set_text_fmt(v->action,"当前提示音 %u",c->sfx_volume);
-                if(choice==PET_MENU_IDLE_BRIGHTNESS)lv_label_set_text_fmt(v->action,"待机亮度 %u",c->screen.idle_brightness);
-                if(choice==PET_MENU_SCREEN_TIMEOUT)lv_label_set_text_fmt(v->action,"息屏 %u 秒 · 0 为关闭",c->screen.timeout_s);
+                /* 设置项当前值文案统一由 ui_shell 生成，避免与 ui_shell_setting_text 重复模板。 */
+                char value[PET_UI_TEXT_MAX];
+                if(pet_ui_shell_setting_value_text(c,choice,value,sizeof(value)))
+                    lv_label_set_text(v->action,value);
                 if(choice==PET_GROWTH_MENU_AI_MUTE)lv_label_set_text(v->action,c->muted?"已静音":"麦克风已开启");
                 if(choice==PET_GROWTH_MENU_AI_DND)lv_label_set_text(v->action,dnd?"免打扰已开启":"免打扰已关闭");
             }

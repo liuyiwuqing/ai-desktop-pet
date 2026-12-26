@@ -112,3 +112,91 @@ bool pet_ui_shell_setting_text(const pet_ui_setting_adjust_t *adjust, int action
     snprintf(out, capacity, fmt, (unsigned)adjust->value);
     return true;
 }
+
+uint8_t pet_ui_shell_idle_brightness(uint8_t applied, uint8_t idle_brightness, bool idle_dim)
+{
+    if (!idle_dim) return applied;
+    return idle_brightness < applied ? idle_brightness : applied;
+}
+
+bool pet_ui_shell_screen_timeout_due(bool screen_off, uint16_t timeout_s,
+                                     uint32_t last_activity_ms, uint32_t now_ms)
+{
+    if (screen_off || timeout_s == 0) return false;
+    return (uint32_t)(now_ms - last_activity_ms) >= (uint32_t)timeout_s * 1000u;
+}
+
+pet_ui_screen_state_t pet_ui_shell_screen_activity(pet_ui_screen_state_t state, uint32_t now_ms)
+{
+    state.last_activity_ms = now_ms;
+    if (state.screen_off) {
+        state.screen_off = false;
+        state.home_rendered = false; /* 唤醒后强制整帧重绘。 */
+    }
+    return state;
+}
+
+const char *pet_ui_shell_privacy_badge(const pet_ui_badge_state_t *state, char *out, size_t capacity)
+{
+    if (out == NULL || capacity == 0 || state == NULL) return "";
+    out[0] = '\0';
+    const char *text = state->dnd ? "免打扰" : "";
+    if (state->ai_available && state->faulted) text = "音频异常 · 请重启";
+    else if (state->ai_available && state->policy_pending) text = "正在停止音频…";
+    else if (state->muted)
+        text = state->dnd ? "静音 · 免打扰" :
+            state->ai_available ? "语音已静音" : "静音 · 语音未启用";
+    else if (state->ai_available && state->capture_active) text = "麦克风已开启";
+    else if (state->ai_available && state->playback_active && state->message_visible)
+        text = "正在播放回复";
+    /* AI 主画面已有完整状态；角标只补充被消息/成长画面遮挡的信息。 */
+    const bool full_status = state->faulted ||
+        (state->ai_available && state->ai_ready &&
+         (state->policy_pending || state->muted || state->dnd ||
+          state->ai_state == PET_AI_LISTENING || state->ai_state == PET_AI_SPEAKING ||
+          state->ai_state == PET_AI_CONVERSATION));
+    if (state->ai_view_visible && full_status) text = "";
+    if (state->space_visible) {
+        if (state->faulted) text = "音频异常";
+        else if (state->policy_pending) text = "正在停止音频";
+        else if (state->muted) text = state->dnd ? "静音·勿扰" : "语音已静音";
+    }
+    snprintf(out, capacity, "%s", text);
+    return out;
+}
+
+bool pet_ui_shell_voice_page_visible(bool menu, int page, bool voice_panel, bool growth_enabled)
+{
+    const bool voice_menu = menu && page == PET_MENU_AI;
+    return voice_menu || (!menu && voice_panel) || !growth_enabled;
+}
+
+bool pet_ui_shell_setting_value_text(const pet_config_t *config, int action,
+                                     char *out, size_t capacity)
+{
+    if (out == NULL || capacity == 0) return false;
+    out[0] = '\0';
+    if (config == NULL) return false;
+    switch (action) {
+    case PET_MENU_VOLUME_UP:
+    case PET_MENU_VOLUME_DOWN:
+        snprintf(out, capacity, "当前音量 %u", (unsigned)config->volume);
+        return true;
+    case PET_MENU_BRIGHTNESS_UP:
+    case PET_MENU_BRIGHTNESS_DOWN:
+        snprintf(out, capacity, "当前亮度 %u", (unsigned)config->brightness);
+        return true;
+    case PET_MENU_SFX_UP:
+    case PET_MENU_SFX_DOWN:
+        snprintf(out, capacity, "当前提示音 %u", (unsigned)config->sfx_volume);
+        return true;
+    case PET_MENU_IDLE_BRIGHTNESS:
+        snprintf(out, capacity, "待机亮度 %u", (unsigned)config->screen.idle_brightness);
+        return true;
+    case PET_MENU_SCREEN_TIMEOUT:
+        snprintf(out, capacity, "息屏 %u 秒 · 0 为关闭", (unsigned)config->screen.timeout_s);
+        return true;
+    default:
+        return false;
+    }
+}

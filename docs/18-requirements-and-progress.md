@@ -2103,3 +2103,21 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 边界：主机侧验证矩阵语义与「长按 C 恒静音」的 5 场景不变量，**不能替代**实机 HIL（三键接线、触感、C 长按在真实 AI 会话中的静音/打断时序、消息场景长按清除）；`PET_UI_SCENE_SLEEP` 在三键路径仍不可达（`input_arbiter` 无 sleep 状态，既有事实，本项未改）；**未提交/未推送**（本次连同台账一并提交后核对远程）。
 
 推送：04 提交 `a29429e` 已推到 `origin/main`（`8008355..a29429e`，`git ls-remote origin main` 与本地 HEAD 同为 `a29429e183ef31e5fc161d71b60a219586a02e79`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## ARCH-REFACTOR-01 · W2 显示状态纯逻辑外提与设置文案去重（2026-12-26，本地验证）
+
+按 `32-architecture-refactoring-plan.md` §1.2（`ui_service` 只留视图生命周期/场景切换/渲染刷新）与「不改外部行为与接口契约」的要求，继续把 `ui_service` 中的确定性显示状态逻辑外提到 `ui_shell`，并消除设置项当前值文案的重复模板；不改任何外部契约（`config/schemas`、`integration/contracts` 未动）：
+
+- `firmware/components/ui_lvgl/src/ui_shell.h/.c`：新增纯函数（均不读时钟、不碰 LVGL，输入输出显式）：
+  - `pet_ui_shell_idle_brightness(applied, idle_brightness, idle_dim)`：待机两段亮度，取 `min(applied, idle_brightness)`，不把画面调亮过工作亮度；
+  - `pet_ui_shell_screen_timeout_due(screen_off, timeout_s, last_activity_ms, now)`：息屏超时判定（息屏中/0 关闭恒 false），保持无符号差值语义；
+  - `pet_ui_screen_state_t` + `pet_ui_shell_screen_activity(state, now)`：交互事件重置静置计时、息屏唤醒并强制整帧重绘（`home_rendered=false`）的屏幕状态机；
+  - `pet_ui_badge_state_t` + `pet_ui_shell_privacy_badge(state, out, cap)`：隐私角标文本，含优先级（音频异常/停止音频/静音/采集/播放回复）、AI 主画面可见时的完整状态清空、成长空间可见时的短文本；`PET_UI_BADGE_MAX 32`；行为与旧 `ui_service.privacy_badge` 的 `#if PET_UI_AI`/`GROWTH` 组合逐字一致（非 AI 构建下 `muted` 等字段为 false，输出仍为“免打扰”/空）；
+  - `pet_ui_shell_voice_page_visible(menu, page, voice_panel, growth_enabled)`：AI 语音页可见性判定；
+  - `pet_ui_shell_setting_value_text(config, action, out, cap)`：设置页“当前值”静态文本（“当前音量 N / 当前亮度 N / 当前提示音 N / 待机亮度 N / 息屏 N 秒 · 0 为关闭”）。
+  - `PET_UI_IDLE_DIM_MS 30000u` 由 `ui_service.c` 移到 `ui_shell.h`。
+- `firmware/components/ui_lvgl/src/ui_service.c`：`screen_activity`、`brightness`（待机调光段）、`privacy_badge`、`idle()` 的语音页判定、主循环息屏超时判定改为调用上述纯函数；LVGL 对象定位/宽度（角标为成长空间时的 126/16、100 px）与标签更新仍留在 `ui_service`；无行为变化。
+- `firmware/components/ui_lvgl/src/growth_view.c`：设置页当前值文案由 5 处内联 `lv_label_set_text_fmt` 改为调用 `pet_ui_shell_setting_value_text`，与 `pet_ui_shell_setting_text` 共用一套模板来源（输出文本不变）。
+- 测试 `firmware/tests/host/test_ui_shell.c`：新增 `test_idle_dim_and_timeout`（阈值边界、专注立即压暗、不提升、32 位回绕）、`test_screen_activity_state`（重置/唤醒重绘/幂等）、`test_privacy_badge`（全部优先级分支、AI 主画面清空、成长空间短文本、NULL/空缓冲）、`test_voice_page_visibility`、`test_setting_value_text`；原有 6 组保留。
+- 验证：`bash tools/ci/test_host.sh` exit=0，新增输出 `ui shell: setting step/clamp/cycle/text, quick-setting reach, display state and privacy badge passed`；目标构建 `idf.py` default/full/off 三预设均 exit=0（绝对路径 `SDKCONFIG_DEFAULTS`，full 追加 `build-w1-full/ota.defaults`），`ui_service.c`/`ui_shell.c`/`growth_view.c` 无 warning/error。
+- 边界：只做「显示状态纯逻辑外提 + 文案去重」，未改渲染/任务循环结构、未拆 `ui_service.c` 文件、未动 `input_arbiter`/`key_actions` 行为；`growth_view.c` 的 `lv_label_set_text_fmt` → `pet_ui_shell_setting_value_text` + `lv_label_set_text` 对相同数值输出字节一致（标签未设自定义滚动/溢出模式，默认长模式短文本表现一致），**实机画面未核对**；`ui_service.c` 仍需 LVGL 的 `ai_view.root`/`space.root` 可见性查询，故不引入 LVGL 头依赖到 `ui_shell`；§4 降级矩阵的语音/网络/显示/传感器四类仍由各模块既有行为承担（本项未扩展为显式表）；实机 HIL 与 W2 实机验收未做；**未提交/未推送**（本次连同台账一并提交后核对远程）。

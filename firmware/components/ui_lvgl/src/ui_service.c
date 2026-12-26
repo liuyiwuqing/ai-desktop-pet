@@ -167,16 +167,15 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     lv_display_flush_ready(display);
 }
 
-#define PET_UI_IDLE_DIM_MS 30000u /* 静置该时长后降到待机亮度（息屏超时之外的两段亮度）。 */
-
-/* 任一交互事件点亮息屏并重置静置计时；幂等，可在循环内多处调用。 */
+/* 任一交互事件点亮息屏并重置静置计时；幂等，可在循环内多处调用。
+ * 状态转移交给 ui_shell（纯逻辑，可主机测试）。 */
 static void screen_activity(ui_context_t *ui)
 {
-    ui->last_activity_ms = now_ms();
-    if (ui->screen_off) {
-        ui->screen_off = false;
-        ui->home_rendered = false; /* 唤醒后强制整帧重绘。 */
-    }
+    pet_ui_screen_state_t s = {ui->screen_off, ui->home_rendered, ui->last_activity_ms};
+    s = pet_ui_shell_screen_activity(s, now_ms());
+    ui->screen_off = s.screen_off;
+    ui->home_rendered = s.home_rendered;
+    ui->last_activity_ms = s.last_activity_ms;
 }
 
 static uint8_t brightness(ui_context_t *ui)
@@ -201,11 +200,10 @@ static uint8_t brightness(ui_context_t *ui)
 #endif
     /* 两段亮度：静置超过 30s 后降至待机亮度（不把画面调亮过工作亮度）；
      * 专注陪伴值守期间不等静置，立即降为待机亮度（消息展示时保持工作亮度可读）。 */
-    if (!ui->screen_off && ui->presenter.id[0] == '\0' && (ui->focus_running ||
-        now_ms() - ui->last_activity_ms >= PET_UI_IDLE_DIM_MS)) {
-        const uint8_t idle = ui->settings.config.screen.idle_brightness;
-        if (idle < applied) applied = idle;
-    }
+    const bool idle_dim = !ui->screen_off && ui->presenter.id[0] == '\0' &&
+        (ui->focus_running || now_ms() - ui->last_activity_ms >= PET_UI_IDLE_DIM_MS);
+    applied = pet_ui_shell_idle_brightness(applied,
+        ui->settings.config.screen.idle_brightness, idle_dim);
     return applied;
 }
 
@@ -247,35 +245,28 @@ static void feedback(ui_context_t *ui, const char *text, bool voice)
 
 static void privacy_badge(ui_context_t *ui)
 {
-    const char *text = ui->dnd ? "免打扰" : "";
+    pet_ui_badge_state_t state;
+    memset(&state, 0, sizeof(state));
+    state.dnd = ui->dnd;
 #if PET_UI_AI
-    if (ui->ai_available && ui->ai_snapshot.faulted) text = "音频异常 · 请重启";
-    else if (ui->ai_available && ui->ai_snapshot.policy_pending) text = "正在停止音频…";
-    else if (ui->muted) text = ui->dnd ? "静音 · 免打扰" :
-        ui->ai_available ? "语音已静音" : "静音 · 语音未启用";
-    else if (ui->ai_available && ui->ai_snapshot.capture_active) text = "麦克风已开启";
-    else if (ui->ai_available && ui->ai_snapshot.playback_active && ui->presenter.id[0] != '\0')
-        text = "正在播放回复";
-    /* AI 主画面已有完整状态；角标只补充被消息/成长画面遮挡的信息。 */
-    const bool full_status = ui->ai_snapshot.faulted || (ui->ai_available && ui->ai_snapshot.ready &&
-        (ui->ai_snapshot.policy_pending || ui->muted || ui->dnd ||
-         ui->ai_snapshot.view.state == PET_AI_LISTENING || ui->ai_snapshot.view.state == PET_AI_SPEAKING ||
-         ui->ai_snapshot.view.state == PET_AI_CONVERSATION));
-    if (!lv_obj_has_flag(ui->ai_view.root, LV_OBJ_FLAG_HIDDEN) && full_status)
-        text = "";
+    state.muted = ui->muted;
+    state.ai_available = ui->ai_available;
+    state.faulted = ui->ai_snapshot.faulted;
+    state.policy_pending = ui->ai_snapshot.policy_pending;
+    state.capture_active = ui->ai_snapshot.capture_active;
+    state.playback_active = ui->ai_snapshot.playback_active;
+    state.ai_state = ui->ai_snapshot.view.state;
+    state.ai_ready = ui->ai_snapshot.ready;
+    state.ai_view_visible = !lv_obj_has_flag(ui->ai_view.root, LV_OBJ_FLAG_HIDDEN);
 #endif
+    state.message_visible = ui->presenter.id[0] != '\0';
 #if CONFIG_PET_MODULE_GROWTH_ENABLED
-    bool space_visible=!lv_obj_has_flag(ui->space.root,LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_pos(ui->privacy,space_visible?126:14,space_visible?16:272);
-    lv_obj_set_width(ui->privacy,space_visible?100:208);
-    if(space_visible) {
-#if PET_UI_AI
-        if(ui->ai_snapshot.faulted)text="音频异常";
-        else if(ui->ai_snapshot.policy_pending)text="正在停止音频";
-        else if(ui->muted)text=ui->dnd?"静音·勿扰":"语音已静音";
+    state.space_visible = !lv_obj_has_flag(ui->space.root, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(ui->privacy, state.space_visible ? 126 : 14, state.space_visible ? 16 : 272);
+    lv_obj_set_width(ui->privacy, state.space_visible ? 100 : 208);
 #endif
-    }
-#endif
+    char text[PET_UI_BADGE_MAX];
+    pet_ui_shell_privacy_badge(&state, text, sizeof(text));
     lv_obj_move_foreground(ui->privacy);
     if (strcmp(lv_label_get_text(ui->privacy), text) != 0) lv_label_set_text(ui->privacy, text);
 #if CONFIG_PET_MODULE_GROWTH_ENABLED || PET_UI_AI
@@ -793,10 +784,8 @@ static void idle(ui_context_t *ui, uint8_t count)
     lv_obj_add_flag(ui->climate_view.root,LV_OBJ_FLAG_HIDDEN);
 #endif
 #if PET_UI_AI
-    const bool voice_menu = ui->growth_input.menu &&
-        ui->growth_input.page == PET_MENU_AI;
-    const bool voice = voice_menu || (!ui->growth_input.menu && ui->voice_panel) ||
-        !CONFIG_PET_MODULE_GROWTH_ENABLED;
+    const bool voice = pet_ui_shell_voice_page_visible(ui->growth_input.menu,
+        ui->growth_input.page, ui->voice_panel, CONFIG_PET_MODULE_GROWTH_ENABLED != 0);
     if (voice) {
         lv_obj_remove_flag(ui->ai_view.root, LV_OBJ_FLAG_HIDDEN);
 #if CONFIG_PET_MODULE_GROWTH_ENABLED
@@ -966,8 +955,8 @@ static void ui_task(void *arg)
                                 focus.state == PET_FOCUS_RUNNING;
         }
         /* 息屏超时：无输入/语音/消息事件达到 screen.timeoutS 后关背光（0=永不）。 */
-        if (!ui->screen_off && ui->settings.config.screen.timeout_s &&
-            now_ms() - ui->last_activity_ms >= (uint32_t)ui->settings.config.screen.timeout_s * 1000u)
+        if (pet_ui_shell_screen_timeout_due(ui->screen_off, ui->settings.config.screen.timeout_s,
+                                            ui->last_activity_ms, now_ms()))
             ui->screen_off = true;
         pet_message_hub_purge_expired(epoch);
         const size_t count = pet_message_hub_snapshot(ui->snapshot, PET_MESSAGE_QUEUE_CAPACITY);
