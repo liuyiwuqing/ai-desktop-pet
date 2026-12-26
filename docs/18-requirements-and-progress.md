@@ -1971,3 +1971,12 @@ APPEAR-E2E-01 暴露的缺陷：`ApiErrors` 用同一个 `@ExceptionHandler` 收
 验收：八条用例在新版重跑，**状态码一个没变**，只有 `error` 变精确——`theme_locked`、`outfit_not_owned`、`furnishing_not_owned`、`invalid_appearance_request_id`、`invalid_furnishing_slot` 五个原先都是 `invalid_request`。拒绝的请求仍不落库（表内 1 行），设备外观未变（`appearanceRevision=1`、`theme=1`）。运行态首页 200、无令牌 401、`dodo-1` 在线、伙伴快照 `revision 328→334` 持续刷新、启动日志无异常、Flyway V29 已最新无需迁移。
 
 边界：`c25ec91`（补 `docs/companion-space.md` 的原因码规则）在镜像之后提交，`acc05-2855fd4` 不含它，未为文档再发镜像；前端 `errorNames` 未补新码，未登记码走 `failureText` 兜底显示「提示（HTTP 400 · theme_locked）」，不影响功能但比登记文案啰嗦，要补得再发一版前端；`MQTT input rejected` 只记异常类名那条待办仍未处理；只跑了两个测试类，未跑完整 196 项。证据见 [ACC-01 §22](29-acc01-production-deployment-plan.md)。
+
+## ARCH-REFACTOR-01 · 架构级重构设计方案（2026-12-26，仅文档）
+
+基于真实源码与台账（04 `75d9493`、CORE `2855fd4`）输出 [32 架构级重构设计方案](32-architecture-refactoring-plan.md)：三端模块结构/性能瓶颈/稳定性风险/交互痛点/功能缺口盘点，一体化目标架构（分层、模块职责、数据流与状态管理、统一命令信封契约、异常容错矩阵、场景×输入映射与三条主链路时序），四个量化目标口径（性能 99
+## ARCH-REFACTOR-01 · 架构级重构设计方案（2026-12-26，仅文档）
+
+基于真实源码与台账（04 `75d9493`、CORE `2855fd4`）输出 [32 架构级重构设计方案](32-architecture-refactoring-plan.md)：三端模块结构/性能瓶颈/稳定性风险/交互痛点/功能缺口盘点；一体化目标架构（分层、模块职责、数据流与状态管理、统一命令信封契约、异常容错矩阵、场景×输入映射与三条主链路时序）；四个量化目标口径（性能 99%、ESP32 稳定流畅度 99%、功能完整度、交互便捷度 99%，未实测项标注待 W0 基线采集）；W0–W6 实施切片；迁移风险与回滚。
+
+边界：仅新增文档与 `docs/README.md` 索引登记，未改代码、契约或 schema；各目标基线性项（帧耗时、写放大、首屏 TTI 等）需 W0 基线采集后回填，不以设计值冒充实测。
