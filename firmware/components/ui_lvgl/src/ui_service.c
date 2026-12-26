@@ -980,10 +980,16 @@ static void ui_task(void *arg)
 #if CONFIG_PET_MODULE_GROWTH_ENABLED || PET_UI_AI
         const bool navigation_was_valid = ui->navigation_sample.valid;
         ui->navigation_sample = (pet_navigation_sample_t){0};
-        if (ui->navigation_available &&
-            ui->button->navigation_read(&ui->navigation_sample) != ESP_OK) {
-            ui->navigation_sample.valid = false;
-            if (navigation_was_valid) ESP_LOGW(TAG, "joystick sample failed; using physical keys until neutral");
+        {
+            const pet_input_degrade_t degrade = {
+                .joystick_available = ui->navigation_available,
+                .keys_available = ui->keys_available,
+            };
+            if (pet_input_joystick_enabled(&degrade, true) &&
+                ui->button->navigation_read(&ui->navigation_sample) != ESP_OK) {
+                ui->navigation_sample.valid = false;
+                if (navigation_was_valid) ESP_LOGW(TAG, "joystick sample failed; using physical keys until neutral");
+            }
         }
         if (ui->navigation_sample.valid && ui->navigation_sample.pressed) screen_activity(ui);
         const bool navigation_lost = navigation_was_valid && !ui->navigation_sample.valid;
@@ -1023,14 +1029,21 @@ static void ui_task(void *arg)
         const bool voice_focused = false;
 #endif
 #if CONFIG_PET_INPUT_TRIPLE
-        if (ui->keys_available) {
-            bool key_pressed[PET_KEY_COUNT] = {false};
-            ui->button->keys_read(key_pressed);
-            pet_key_event_t key_events[PET_KEY_COUNT];
-            const unsigned key_count = pet_key_tracker_update(&ui->key_tracker,
-                key_pressed, now_ms(), key_events, PET_KEY_COUNT);
-            for (unsigned i = 0; i < key_count; ++i)
-                key_dispatch(ui, &key_events[i], epoch);
+        {
+            /* 显式输入降级表（ARCH §4）：三键故障 → 只回退 BOOT（BOOT 路径不受影响）。 */
+            const pet_input_degrade_t degrade = {
+                .joystick_available = ui->navigation_available,
+                .keys_available = ui->keys_available,
+            };
+            if (pet_input_keys_enabled(&degrade)) {
+                bool key_pressed[PET_KEY_COUNT] = {false};
+                ui->button->keys_read(key_pressed);
+                pet_key_event_t key_events[PET_KEY_COUNT];
+                const unsigned key_count = pet_key_tracker_update(&ui->key_tracker,
+                    key_pressed, now_ms(), key_events, PET_KEY_COUNT);
+                for (unsigned i = 0; i < key_count; ++i)
+                    key_dispatch(ui, &key_events[i], epoch);
+            }
         }
 #endif
         pet_message_screen_action_t input =

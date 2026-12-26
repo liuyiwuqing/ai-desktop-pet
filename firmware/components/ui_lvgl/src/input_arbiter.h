@@ -27,3 +27,17 @@ typedef enum {
 } pet_input_scene_t;
 
 pet_input_scene_t pet_input_scene_resolve(const pet_input_state_t *state);
+
+/* 显式输入降级表（ARCH 方案 §4「故障降级矩阵」/W2 降级表测试）：
+ * 摇杆故障 → 回退三键；三键故障 → 回退 BOOT；三键与 BOOT 并存时两者都喂入同一
+ * 菜单状态机（BOOT 由 ui 主循环的 pet_growth_input_update 直接处理）；
+ * 摇杆掉线（曾有效→无效）时把这次方向判为 NONE，避免残留方向误触发。 */
+typedef struct {
+    bool joystick_available; /* navigation_init 成功 */
+    bool keys_available;     /* keys_init 成功（三键存在） */
+} pet_input_degrade_t;
+
+/* 按可用性决定三键事件是否派发（回退 BOOT 时仍返回 false，BOOT 路径不受影响）。 */
+bool pet_input_keys_enabled(const pet_input_degrade_t *degrade);
+/* 摇杆方向是否可作用于 UI（摇杆不可用/掉线时 false，仅三键与 BOOT 生效）。 */
+bool pet_input_joystick_enabled(const pet_input_degrade_t *degrade, bool sample_valid);

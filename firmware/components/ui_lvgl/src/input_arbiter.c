@@ -10,3 +10,13 @@ pet_input_scene_t pet_input_scene_resolve(const pet_input_state_t *state)
     if (state->menu_open) return PET_INPUT_SCENE_MENU;
     return PET_INPUT_SCENE_HOME;
 }
+
+bool pet_input_keys_enabled(const pet_input_degrade_t *degrade)
+{
+    return degrade != NULL && degrade->keys_available;
+}
+
+bool pet_input_joystick_enabled(const pet_input_degrade_t *degrade, bool sample_valid)
+{
+    return degrade != NULL && degrade->joystick_available && sample_valid;
+}
