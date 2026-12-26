@@ -2086,3 +2086,5 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 测试 `firmware/tests/host/test_input_arbiter.c`：拆出 `test_scene_priority` 与新增 `test_degrade_table`——正常/摇杆故障/三键故障/双故障四态：摇杆故障时三键仍派发（回退三键）、三键故障时停派发（回退 BOOT，BOOT 由 ui 主循环独立处理）、双故障仅 BOOT；摇杆样本无效（掉线）不采纳方向；任何组合下场景判定仍可得出主页（不产生“全局不可用”）；NULL 安全。
 - 验证：`bash tools/ci/test_host.sh` exit=0（输出 `input arbiter: scene priority ... passed`、`input degrade table: joystick->keys->boot fallback and no-go-global passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`ui_service.c`/`input_arbiter.c` 无 warning。
 - 边界：本次只收敛「输入降级表」（摇杆/三键/BOOT，§4 输入容错行 + §7.3 降级覆盖）；语音/网络/显示/传感器四类降级仍由各自模块已有行为承担（如 AI 不可用仍走按键与菜单、断网仍走本地成长/小游戏，未在本项改动）；实机故障注入（摇杆拔线/按键短路）未做；`PET_UI_SCENE_SLEEP` 在三键路径不可达（`input_arbiter` 无 sleep 状态）为既有事实，未在本项改动；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+
+推送：04 提交 `783d8ad` 已推到 `origin/main`（`3069672..783d8ad`，`git ls-remote origin main` 与本地 HEAD 同为 `783d8ad83b4ba51eb433286f4259d5f7cd6b33a2`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
