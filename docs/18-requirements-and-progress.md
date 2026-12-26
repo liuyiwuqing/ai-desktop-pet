@@ -2015,3 +2015,5 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 测试：`firmware/tests/host/test_message_service.c` 新增 `write-amplification`（3 条入队 3 写、flush 3 条 6 写、再 flush 0 写、同值重投 7 写、flush 8 写、未过期 purge 0 写、同状态 ack 0 写）与 `write-coalesce`（在 `first` 恰好过期时刻 ingest `second`：清理 + 入队 + 回执合并为 1 次写，后续同 now purge 0 写、过期后 purge 1 次写）；`tools/ci/test_host.sh` 构建 `test_message_service` 加 `-DPET_MESSAGE_HUB_HOST_METRICS=1` 并登记两场景。
 - 验证：`bash tools/ci/test_host.sh` exit=0（含 `write-amplification` / `write-coalesce`）；full 预设（`sdkconfig.defaults`+`profiles/full.defaults`+`profiles/diagnostic.defaults`+临时测试 OTA 公钥）`idf.py -C firmware -B build-w1-full … build` exit=0，产物 `nexus_pet.bin` 3,757,296 B（`build-w1-full/` 为忽略目录）。
 - 边界：A 方案只改写入**次数**（同值重投/空 flush/无变化 purge/同状态 ack 归零，单次调用内多状态变更合并为一次），不改变单次 blob 写入体积（未做 B 方案的增量日志/压缩）；未做跨调用延迟合并（不引入 tick 延迟，掉电语义与逐次提交一致）；24 h 实机写计数观测（`msgStoreSaves/msgStoreBytes`）与方案 §7「NVS 写放大」行待目标设备回填；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+
+推送：04 提交 `d2ce0b0` 已推到 `origin/main`（`c7dfc6d..d2ce0b0`，`git ls-remote origin main` 与本地 HEAD 同为 `d2ce0b0a8276268…`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
