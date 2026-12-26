@@ -35,10 +35,18 @@ unsigned pet_key_tracker_update(pet_key_tracker_t *t, const bool pressed[PET_KEY
             continue;
         }
         if (raw == t->stable[key]) {
-            if (raw && !(t->combo_keys & (1u << key)) && !t->long_fired[key] &&
-                now - t->press_ms[key] >= PET_KEY_LONG_PRESS_MS) {
-                t->long_fired[key] = true;
-                produced = emit(out, capacity, produced, PET_KEY_EVENT_LONG_PRESS, (uint8_t)key);
+            if (raw && !(t->combo_keys & (1u << key))) {
+                if (!t->long_fired[key]) {
+                    if (now - t->press_ms[key] >= PET_KEY_LONG_PRESS_MS) {
+                        t->long_fired[key] = true;
+                        t->repeat_ms[key] = now;
+                        produced = emit(out, capacity, produced, PET_KEY_EVENT_LONG_PRESS, (uint8_t)key);
+                    }
+                } else if ((uint32_t)(now - t->repeat_ms[key]) >= PET_KEY_REPEAT_MS) {
+                    /* 按住持续：每 200ms 一个 REPEAT（不补发欠账），一个 tick 最多一个。 */
+                    t->repeat_ms[key] = now;
+                    produced = emit(out, capacity, produced, PET_KEY_EVENT_REPEAT, (uint8_t)key);
+                }
             }
             continue;
         }

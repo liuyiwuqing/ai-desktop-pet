@@ -72,7 +72,9 @@ static void test_tracker_combo(void)
     assert(feed(&t, 2040, true, false, false, events, 3) == 0); /* A 稳定按下 */
     assert(feed(&t, 3000, true, false, false, events, 3) == 1); /* A 长按 */
     assert(events[0].kind == PET_KEY_EVENT_LONG_PRESS);
-    assert(feed(&t, 4000, true, true, false, events, 3) == 0);
+    /* A 仍按住：>=200ms 后先出一个 REPEAT，随后 B 在窗口外独立按下，不组合。 */
+    assert(feed(&t, 4000, true, true, false, events, 3) == 1);
+    assert(events[0].kind == PET_KEY_EVENT_REPEAT && events[0].key == PET_KEY_CONFIRM);
     assert(feed(&t, 4040, true, true, false, events, 3) == 0); /* B 稳定按下：无组合 */
     assert(feed(&t, 4080, false, false, false, events, 3) == 0); /* A/B 释放消抖 */
     assert(feed(&t, 4120, false, false, false, events, 3) == 1); /* A 稳定释放（长按不发短按），B 稳定释放：短按 */
@@ -96,6 +98,65 @@ static void test_tracker_edges(void)
     assert(feed(&t, 400, false, false, false, events, 0) == 0); /* 释放消抖 */
     assert(feed(&t, 600, false, false, false, events, 0) == 2); /* 两个独立短按 */
     puts("key tracker: null safety, capacity overflow and undefined combo passed");
+}
+
+static void test_tracker_repeat(void)
+{
+    /* 连发（ARCH 方案 §6.1）：按住 >=800ms 先发一次 LONG_PRESS，此后每 200ms 发一个 REPEAT，
+     * 释放不再补发短按；一个 tick 最多补一个 REPEAT（不积欠账）。 */
+    pet_key_tracker_t t;
+    pet_key_event_t events[3];
+    pet_key_tracker_init(&t);
+    assert(PET_KEY_REPEAT_MS == 200u);
+
+    assert(feed(&t, 0, false, true, false, events, 3) == 0);   /* B 消抖 */
+    assert(feed(&t, 40, false, true, false, events, 3) == 0);  /* B 稳定按下，press_ms=40 */
+    assert(feed(&t, 839, false, true, false, events, 3) == 0); /* 799ms：不足长按 */
+    assert(feed(&t, 840, false, true, false, events, 3) == 1); /* 800ms：LONG_PRESS */
+    assert(events[0].kind == PET_KEY_EVENT_LONG_PRESS && events[0].key == PET_KEY_NEXT);
+    assert(feed(&t, 900, false, true, false, events, 3) == 0);    /* 60ms：不足 200ms 间隔 */
+    assert(feed(&t, 1040, false, true, false, events, 3) == 1);   /* +200ms：第 1 个 REPEAT */
+    assert(events[0].kind == PET_KEY_EVENT_REPEAT && events[0].key == PET_KEY_NEXT);
+    assert(feed(&t, 1240, false, true, false, events, 3) == 1);   /* 第 2 个 REPEAT */
+    assert(events[0].kind == PET_KEY_EVENT_REPEAT);
+    assert(feed(&t, 1241, false, true, false, events, 3) == 0);
+    assert(feed(&t, 1900, false, true, false, events, 3) == 1);   /* 长时间未轮询：只补一个 */
+    assert(events[0].kind == PET_KEY_EVENT_REPEAT);
+    assert(feed(&t, 2100, false, true, false, events, 3) == 1);   /* 下一周期正常 */
+    assert(events[0].kind == PET_KEY_EVENT_REPEAT);
+
+    assert(feed(&t, 2200, false, false, false, events, 3) == 0); /* B 释放消抖 */
+    assert(feed(&t, 2240, false, false, false, events, 3) == 0); /* 稳定释放：长按成立，不发短按 */
+    assert(feed(&t, 2300, false, false, false, events, 3) == 0);
+
+    /* 第二次按住：同样从 LONG_PRESS 开始重新计连发间隔。 */
+    assert(feed(&t, 2400, false, true, false, events, 3) == 0);  /* 消抖 */
+    assert(feed(&t, 2440, false, true, false, events, 3) == 0);  /* 稳定按下，press_ms=2440 */
+    assert(feed(&t, 3240, false, true, false, events, 3) == 1);  /* 800ms：LONG_PRESS */
+    assert(events[0].kind == PET_KEY_EVENT_LONG_PRESS);
+    assert(feed(&t, 3440, false, true, false, events, 3) == 1);  /* +200ms：REPEAT */
+    assert(events[0].kind == PET_KEY_EVENT_REPEAT);
+    assert(feed(&t, 3500, false, false, false, events, 3) == 0); /* 释放消抖 */
+    assert(feed(&t, 3540, false, false, false, events, 3) == 0); /* 释放：无短按 */
+    assert(feed(&t, 3800, false, false, false, events, 3) == 0); /* 释放后不再连发 */
+    puts("key tracker: long press then 5Hz repeat, no short on release passed");
+}
+
+static void test_key_repeat_actions(void)
+{
+    /* 连发映射（§6.2）：仅菜单内 KEY_B 连发 = 下一项，其余恒 NONE。 */
+    pet_ui_scene_t scenes[] = {PET_UI_SCENE_HOME, PET_UI_SCENE_MENU, PET_UI_SCENE_MESSAGE,
+                               PET_UI_SCENE_AI_TALK, PET_UI_SCENE_TTS_PLAYBACK,
+                               PET_UI_SCENE_SLEEP, PET_UI_SCENE_SCREEN_OFF};
+    for (unsigned i = 0; i < sizeof(scenes) / sizeof(scenes[0]); ++i) {
+        for (unsigned key = 0; key < PET_KEY_COUNT; ++key) {
+            const pet_ui_action_t expect =
+                (scenes[i] == PET_UI_SCENE_MENU && key == PET_KEY_NEXT) ? PET_UI_ACTION_NEXT
+                                                                         : PET_UI_ACTION_NONE;
+            assert(pet_ui_key_repeat_action(scenes[i], (pet_key_id_t)key) == expect);
+        }
+    }
+    puts("key repeat actions: menu B = next, others none passed");
 }
 
 static void test_key_actions(void)
@@ -155,6 +216,8 @@ int main(void)
     test_tracker_single_key();
     test_tracker_combo();
     test_tracker_edges();
+    test_tracker_repeat();
+    test_key_repeat_actions();
     test_key_actions();
     puts("key input: all tracker and mapping tests passed");
 }

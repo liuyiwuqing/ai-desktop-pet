@@ -2049,3 +2049,15 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 边界：仅外提「设置调整计算 + 反馈文本」纯逻辑；渲染、场景切换、`pet_config_submit` 调用与保存中门控仍在 `ui_service.c`；未做 §7.4 的菜单直达/连发与降级表（留给 W2）；未改动 `input_arbiter`；未做实机验证。
 
 推送：04 提交 `69a7718` 已推到 `origin/main`（`367fa6d..69a7718`，`git ls-remote origin main` 与本地 HEAD 同为 `69a7718be6876f4b4334225d74eb8e1cd762e10d`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## ARCH-REFACTOR-01 · W2 三键连发（2026-12-26，本地验证）
+
+按 `32-architecture-refactoring-plan.md` §6.1「连发=按住 ≥800ms 后 5Hz」与 §6.2 矩阵，在三键按键追踪器上补齐连发事件，并只在菜单内复用「下一项」：
+
+- `firmware/components/pet_hal/include/pet/hal/keys.h`：新增 `PET_KEY_REPEAT_MS 200u` 与 `PET_KEY_EVENT_REPEAT`；`pet_key_tracker_t` 增加 `uint32_t repeat_ms[PET_KEY_COUNT]`（上次长按/连发时间）。
+- `firmware/components/pet_hal/src/keys.c`：稳定按下后 `>= PET_KEY_LONG_PRESS_MS` 发一次 `LONG_PRESS` 并记 `repeat_ms`；此后按住期间每 `>= PET_KEY_REPEAT_MS` 发一个 `REPEAT`（一个 tick 最多补一个、不积欠账、每次刷新 `repeat_ms`）；长按成立后释放仍不补发短按；组合键抑制逻辑不变（`combo_keys` 期间不发连发）。
+- `firmware/components/ui_lvgl/src/key_actions.h/.c`：新增 `pet_ui_key_repeat_action(scene, key)`——仅 `MENU + PET_KEY_NEXT` 返回 `PET_UI_ACTION_NEXT`，其余场景/键恒 `PET_UI_ACTION_NONE`（连发只加速菜单/设置遍历，不引入新的高频副作用）。
+- `firmware/components/ui_lvgl/src/ui_service.c`：`key_dispatch` 在长按静音与场景动作表之前先处理 `PET_KEY_EVENT_REPEAT`（菜单内 `pet_growth_input_move(..., false, now)` + `screen_activity`），其余直接返回；长按静音等语义不受连发影响。
+- 测试 `firmware/tests/host/test_key_input.c`：新增 `test_tracker_repeat`（800ms `LONG_PRESS` → 每 200ms `REPEAT` → 长 tick 只补一个 → 释放无短按 → 二次按住重新计时）与 `test_key_repeat_actions`（7 场景 × 3 键矩阵，仅 `MENU+B = NEXT`）；既有 `test_tracker_combo` 中「A 长按后仍按住」的 tick 由 0 改为断言 1 个 `REPEAT`（新语义，B 仍独立短按）。
+- 验证：`bash tools/ci/test_host.sh` exit=0（新增输出 `key tracker: long press then 5Hz repeat, no short on release passed`、`key repeat actions: menu B = next, others none passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`keys.c`/`key_actions.c`/`ui_service.c` 无 warning（构建目录为忽略目录）。
+- 边界：连发只映射菜单内 B=下一项（可连续翻页/调整数值项，数值项每次连发 `adjust_setting` 仍走 `pet_config_submit`，保存中提示「正在保存设置」），未给 TTS 音量等其它场景加连发；BOOT 按钮路径 `pet_growth_input_update` 的按住逻辑未改；实机手感（5Hz 是否过快/过慢）与 HIL 验收待设备；**未提交/未推送**（本次连同台账一并提交后核对远程）。

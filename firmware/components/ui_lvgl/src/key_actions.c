@@ -77,3 +77,9 @@ pet_ui_action_t pet_ui_key_action(pet_ui_scene_t scene, pet_key_event_kind_t kin
     }
     return PET_UI_ACTION_NONE;
 }
+
+pet_ui_action_t pet_ui_key_repeat_action(pet_ui_scene_t scene, pet_key_id_t key)
+{
+    if (scene == PET_UI_SCENE_MENU && key == PET_KEY_NEXT) return PET_UI_ACTION_NEXT;
+    return PET_UI_ACTION_NONE;
+}

@@ -628,6 +628,17 @@ static pet_ui_scene_t key_scene(const ui_context_t *ui)
 static void key_dispatch(ui_context_t *ui, const pet_key_event_t *event, uint32_t epoch)
 {
     const pet_ui_scene_t scene = key_scene(ui);
+    if (event->kind == PET_KEY_EVENT_REPEAT) {
+        /* 连发只在菜单/设置列表里复用“下一项”，不触发长按静音等其它长按语义。 */
+        if (pet_ui_key_repeat_action(scene, (pet_key_id_t)event->key) == PET_UI_ACTION_NEXT &&
+            scene == PET_UI_SCENE_MENU) {
+            screen_activity(ui);
+#if CONFIG_PET_MODULE_GROWTH_ENABLED || PET_UI_AI
+            pet_growth_input_move(&ui->growth_input, false, now_ms());
+#endif
+        }
+        return;
+    }
 #if PET_UI_AI
     if(event->key==PET_KEY_VOICE && event->kind==PET_KEY_EVENT_LONG_PRESS) {
         screen_activity(ui);ai_command(ui,PET_GROWTH_MENU_AI_MUTE);return;

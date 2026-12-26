@@ -47,3 +47,7 @@ typedef enum {
 } pet_ui_action_t;
 
 pet_ui_action_t pet_ui_key_action(pet_ui_scene_t scene, pet_key_event_kind_t kind, pet_key_id_t key);
+
+/* 连发（ARCH 方案 §6.1/§6.2）：仅菜单内 KEY_B 连发复用“下一项”；其余场景无连发动作，
+ * 恒返回 NONE（连发只加速菜单/设置列表遍历，不引入新的高频副作用）。 */
+pet_ui_action_t pet_ui_key_repeat_action(pet_ui_scene_t scene, pet_key_id_t key);
