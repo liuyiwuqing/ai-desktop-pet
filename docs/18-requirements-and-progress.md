@@ -2074,3 +2074,5 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 测试：`firmware/tests/host/test_menu_def.c` 更新设置页项序断言（`items[2]=BRIGHTNESS_UP`、`items[4]=SCREEN_TIMEOUT`）；`firmware/tests/host/test_ui_shell.c::test_quick_setting_reach` 先用 `menu_def` 校验索引常量一致，再用 `pet_growth_input_*` 实跑：快捷索引下确认 → 亮度 +（菜单保持打开可连续调），B 短按一次到亮度 −、再一次到息屏时长并确认，越界回绕仍可继续移动；`tools/ci/test_host.sh` 的 `test_ui_shell` 段链接 `menu_def.c`/`growth_input.c`，`-I hal_inc`。
 - 验证：`bash tools/ci/test_host.sh` exit=0（输出 `ui shell: setting step/clamp/cycle/text and quick-setting reach passed`、`menu def: ... passed`、`growth input: ... passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`ui_service.c`/`menu_def.c`/`ui_shell.c` 无 warning。
 - 边界：只调整「长按 B 进设置页后的落点 + 设置页项序」，未新增独立快捷设置弹层/摇杆直达；音量 + 从索引 2 回退 2 项到索引 0；息屏时长需在菜单内再用 B 短按 2 次（即长按 B 后共 2 次「下一项」+ 1 次确认）；HIL 场景表逐项验收与实机手感待设备；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+
+推送：04 提交 `0ad396e` 已推到 `origin/main`（`6edd604..0ad396e`，`git ls-remote origin main` 与本地 HEAD 同为 `0ad396e04d01aedbfc17c99e94f1df51738206ac`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
