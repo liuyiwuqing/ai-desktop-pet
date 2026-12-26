@@ -2101,3 +2101,5 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
   5. 非待机场景短按 C 沿用矩阵（消息=播报本条、菜单=开始对话、播报=重播、睡眠=静音对话、息屏=点亮+对话）。
 - 验证：`bash tools/ci/test_host.sh` exit=0（新增输出 `key actions: C short = session/talk, C long = mute (all non-off scenes), null = passed`，`key actions: scene x key mapping matrix passed` 同时通过）。本项只改测试文件，目标构建无改动（沿用上一项 `783d8ad` 的 default/full/off 构建结果）。
 - 边界：主机侧验证矩阵语义与「长按 C 恒静音」的 5 场景不变量，**不能替代**实机 HIL（三键接线、触感、C 长按在真实 AI 会话中的静音/打断时序、消息场景长按清除）；`PET_UI_SCENE_SLEEP` 在三键路径仍不可达（`input_arbiter` 无 sleep 状态，既有事实，本项未改）；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+
+推送：04 提交 `a29429e` 已推到 `origin/main`（`8008355..a29429e`，`git ls-remote origin main` 与本地 HEAD 同为 `a29429e183ef31e5fc161d71b60a219586a02e79`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
