@@ -305,6 +305,61 @@ static void test_setting_value_text(void)
     assert(!pet_ui_shell_setting_value_text(NULL, PET_MENU_VOLUME_UP, text, sizeof(text)));
 }
 
+static void test_degrade_matrix(void)
+{
+    /* §4 故障降级矩阵：语音不可用 → 本地按键/菜单/成长仍可用，仅 AI 语音门控关闭。 */
+    pet_ui_voice_state_t voice = {.snapshot_ok = true, .ai_available = true,
+        .voice_enabled = true, .ready = true, .faulted = false};
+    pet_ui_voice_degrade_t vd = pet_ui_shell_voice_degrade(&voice);
+    assert(vd.voice_ready && vd.local_ui_available);
+    voice.ready = false; /* 语音未就绪 */
+    vd = pet_ui_shell_voice_degrade(&voice);
+    assert(!vd.voice_ready && vd.local_ui_available);
+    voice = (pet_ui_voice_state_t){.snapshot_ok = false};
+    vd = pet_ui_shell_voice_degrade(&voice);
+    assert(!vd.voice_ready && vd.local_ui_available);
+    voice = (pet_ui_voice_state_t){.snapshot_ok = true, .ai_available = true,
+        .voice_enabled = true, .ready = true, .faulted = true};
+    assert(!pet_ui_shell_voice_degrade(&voice).voice_ready);
+    assert(pet_ui_shell_voice_degrade(NULL).local_ui_available);
+
+    /* 网络不可用 → 本地数据仍有效，网络类入口关闭。 */
+    pet_ui_network_state_t net = {.network_available = false, .cloud_sync_available = false};
+    pet_ui_network_degrade_t nd = pet_ui_shell_network_degrade(&net);
+    assert(nd.local_data_valid && !nd.network_actions);
+    net.network_available = true;
+    assert(pet_ui_shell_network_degrade(&net).network_actions);
+    net = (pet_ui_network_state_t){.cloud_sync_available = true};
+    assert(pet_ui_shell_network_degrade(&net).network_actions);
+    assert(pet_ui_shell_network_degrade(NULL).local_data_valid);
+    assert(!pet_ui_shell_network_degrade(NULL).network_actions);
+
+    /* 显示失败：帧失败/超时/背光失败/亮度 0 → 关背光且不健康；控制台仍可用。 */
+    pet_ui_display_state_t disp = {0, false, false, false};
+    pet_ui_display_degrade_t dd = pet_ui_shell_display_degrade(&disp);
+    assert(dd.display_healthy && !dd.backlight_off && dd.console_available);
+    const pet_ui_display_state_t failed_cases[] = {
+        {true, false, false, false},
+        {false, true, false, false},
+        {false, false, true, false},
+        {false, false, false, true},
+    };
+    for (unsigned i = 0; i < sizeof(failed_cases) / sizeof(failed_cases[0]); ++i) {
+        dd = pet_ui_shell_display_degrade(&failed_cases[i]);
+        assert(!dd.display_healthy && dd.backlight_off && dd.console_available);
+    }
+    assert(pet_ui_shell_display_degrade(NULL).console_available);
+
+    /* 传感器失败：环境页不可用、光照回退手动亮度，其它页面仍可用。 */
+    pet_ui_sensor_state_t sensor = {.climate_ready = true, .ambient_ready = true};
+    pet_ui_sensor_degrade_t sd = pet_ui_shell_sensor_degrade(&sensor);
+    assert(sd.climate_available && sd.ambient_fallback == false && sd.other_pages_available);
+    sensor = (pet_ui_sensor_state_t){.climate_ready = false, .ambient_ready = false};
+    sd = pet_ui_shell_sensor_degrade(&sensor);
+    assert(!sd.climate_available && sd.ambient_fallback && sd.other_pages_available);
+    assert(pet_ui_shell_sensor_degrade(NULL).other_pages_available);
+}
+
 int main(void)
 {
     test_volume_bounds();
@@ -318,6 +373,7 @@ int main(void)
     test_privacy_badge();
     test_voice_page_visibility();
     test_setting_value_text();
-    puts("ui shell: setting step/clamp/cycle/text, quick-setting reach, display state and privacy badge passed");
+    test_degrade_matrix();
+    puts("ui shell: setting step/clamp/cycle/text, quick-setting reach, display state, privacy badge and degrade matrix passed");
     return 0;
 }

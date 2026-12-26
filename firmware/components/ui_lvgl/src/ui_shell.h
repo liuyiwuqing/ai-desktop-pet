@@ -97,3 +97,68 @@ bool pet_ui_shell_voice_page_visible(bool menu, int page, bool voice_panel, bool
  * 返回 false 表示 action 不属于设置数值项。 */
 bool pet_ui_shell_setting_value_text(const pet_config_t *config, int action,
                                      char *out, size_t capacity);
+
+/* ---- §4 故障降级矩阵（非输入路径）纯逻辑判定：与输入降级表一起收敛为显式表，
+ * 不改变任何模块的既有降级行为，仅使各路径可在主机测试中固化。 ---- */
+
+/* §4 语音不可用行：AI 语音不可用时，本地按键、菜单与成长仍可用（回退路径不依赖语音）。
+ * 输入为快照可用标志，输出为菜单“AI 语音就绪”门控（pet_growth_input.voice_ready 的语义）。 */
+typedef struct {
+    bool snapshot_ok;      /* pet_ai_agent_snapshot 成功 */
+    bool ai_available;     /* UI 缓存的快照可用标志 */
+    bool voice_enabled;    /* 快照 voice_enabled */
+    bool ready;            /* 快照 ready */
+    bool faulted;          /* 音频故障 */
+} pet_ui_voice_state_t;
+
+typedef struct {
+    bool voice_ready;       /* AI 语音就绪：其菜单项可用 */
+    bool local_ui_available; /* 按键/菜单/成长始终可用（不随语音状态关闭） */
+} pet_ui_voice_degrade_t;
+
+pet_ui_voice_degrade_t pet_ui_shell_voice_degrade(const pet_ui_voice_state_t *state);
+
+/* 网络不可用：仍以本地数据渲染，网络类入口置为不可用（菜单/设置门控 network_enabled）。 */
+typedef struct {
+    bool network_available;
+    bool cloud_sync_available;
+} pet_ui_network_state_t;
+
+typedef struct {
+    bool local_data_valid; /* 本地快照有效：成长/宠物/小游戏仍可用 */
+    bool network_actions;  /* 网络类入口可用 */
+} pet_ui_network_degrade_t;
+
+pet_ui_network_degrade_t pet_ui_shell_network_degrade(const pet_ui_network_state_t *state);
+
+/* §4 显示失败行：帧写失败/超时/背光失败/亮度为 0（刷新层把 0 视为失败）→ 背光关闭并
+ * 标记不健康；维护控制台独立可用。 */
+typedef struct {
+    bool frame_failed;
+    bool backlight_failed;
+    bool timed_out;
+    bool brightness_zero;
+} pet_ui_display_state_t;
+
+typedef struct {
+    bool display_healthy;
+    bool backlight_off;
+    bool console_available;
+} pet_ui_display_degrade_t;
+
+pet_ui_display_degrade_t pet_ui_shell_display_degrade(const pet_ui_display_state_t *state);
+
+/* §4 传感器失败行：气候/光照读数失败时环境页显示“不可用”、光照回退手动亮度，
+ * 其它页面仍可用；正常读取时两者都显示/采用实时值。 */
+typedef struct {
+    bool climate_ready;   /* 气候快照可读且未置故障 */
+    bool ambient_ready;   /* 光照读数有效 */
+} pet_ui_sensor_state_t;
+
+typedef struct {
+    bool climate_available;     /* 环境页显示实时值，否则显示“不可用” */
+    bool ambient_fallback;      /* 回退手动亮度 */
+    bool other_pages_available; /* 其它页面仍可用 */
+} pet_ui_sensor_degrade_t;
+
+pet_ui_sensor_degrade_t pet_ui_shell_sensor_degrade(const pet_ui_sensor_state_t *state);

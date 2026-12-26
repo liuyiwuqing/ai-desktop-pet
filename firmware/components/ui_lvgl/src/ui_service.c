@@ -222,9 +222,15 @@ static bool refresh(ui_context_t *ui)
     portENTER_CRITICAL(&metrics_lock);++metrics.frames;metrics.last_frame_ms=elapsed;
     if (elapsed>metrics.max_frame_ms) metrics.max_frame_ms=elapsed;
     portEXIT_CRITICAL(&metrics_lock);
-    if (ui->frame_failed || elapsed > 100 ||
-        applied_brightness == 0 ||
-        ui->panel->backlight(applied_brightness) != ESP_OK) {
+    const bool backlight_failed = ui->panel->backlight(applied_brightness) != ESP_OK;
+    const pet_ui_display_state_t display_state = {
+        .frame_failed = ui->frame_failed,
+        .backlight_failed = backlight_failed,
+        .timed_out = elapsed > 100,
+        .brightness_zero = applied_brightness == 0,
+    };
+    /* §4 显示失败行：任一写失败/超时/背光失败/亮度 0 → 关背光并标记不健康。 */
+    if (!pet_ui_shell_display_degrade(&display_state).display_healthy) {
         ui->panel->backlight(0);
         ui->display_healthy = false;
         portENTER_CRITICAL(&metrics_lock);++metrics.failed_frames;portEXIT_CRITICAL(&metrics_lock);
@@ -776,8 +782,17 @@ static void idle(ui_context_t *ui, uint8_t count)
         pet_climate_snapshot_t snapshot;pet_climate_chart_t chart;
         bool ready=pet_climate_get_snapshot(&snapshot)==ESP_OK;
         bool points=pet_climate_get_chart(&chart)==ESP_OK;
+        /* §4 传感器失败：故障/无快照 → 环境页显示“不可用”，图表同样按可用性回退。 */
+        const pet_ui_sensor_state_t sensor_state = {
+            .climate_ready = ready && snapshot.status != PET_CLIMATE_STATUS_FAULT,
+            .ambient_ready = points,
+        };
+        const pet_ui_sensor_degrade_t sensor_degrade =
+            pet_ui_shell_sensor_degrade(&sensor_state);
         lv_obj_remove_flag(ui->climate_view.root,LV_OBJ_FLAG_HIDDEN);
-        pet_climate_view_ui_show(&ui->climate_view,ready?&snapshot:NULL,points?&chart:NULL,
+        pet_climate_view_ui_show(&ui->climate_view,
+            sensor_degrade.climate_available?&snapshot:NULL,
+            sensor_degrade.ambient_fallback?NULL:&chart,
             ui->retry_at && now_ms()-ui->retry_at<3000);
         privacy_badge(ui);ui->home_rendered=refresh(ui);ui->home_updated_ms=now_ms();return;
     }
@@ -929,7 +944,13 @@ static void ui_task(void *arg)
     lv_obj_add_flag(climate_root,LV_OBJ_FLAG_HIDDEN);
 #endif
 #if CONFIG_PET_SETUP_PORTAL_ENABLED && (CONFIG_PET_MODULE_GROWTH_ENABLED || PET_UI_AI)
-    ui->growth_input.network_enabled = true;
+    /* §4 网络不可用行：网络类入口门控与本地成长/小游戏能力分开（本地记录在断网时仍可用）。 */
+    {
+        const pet_ui_network_state_t net_state = {.network_available = true};
+        const pet_ui_network_degrade_t net_degrade = pet_ui_shell_network_degrade(&net_state);
+        ui->growth_input.network_enabled = net_degrade.network_actions;
+        if (!net_degrade.local_data_valid) ui->growth_input.voice_only = true;
+    }
 #endif
     ui->privacy = lv_label_create(lv_display_get_screen_active(ui->display));
 #if CONFIG_PET_EXT_DEVICE_CONTROL
@@ -1011,7 +1032,16 @@ static void ui_task(void *arg)
         ai_snapshot(ui);
         if (ui->ai_available && ai_active(&ui->ai_snapshot)) screen_activity(ui);
         ui->growth_input.voice_active = ui->voice_panel;
-        ui->growth_input.voice_ready = ui->ai_available && ui->ai_snapshot.voice_enabled && ui->ai_snapshot.ready && !ui->ai_snapshot.faulted;
+        {
+            const pet_ui_voice_state_t voice_state = {
+                .snapshot_ok = true,
+                .ai_available = ui->ai_available,
+                .voice_enabled = ui->ai_snapshot.voice_enabled,
+                .ready = ui->ai_snapshot.ready,
+                .faulted = ui->ai_snapshot.faulted,
+            };
+            ui->growth_input.voice_ready = pet_ui_shell_voice_degrade(&voice_state).voice_ready;
+        }
         const bool voice_focused = ui->growth_input.holding ||
             (ui->ai_available && ai_active(&ui->ai_snapshot));
 #else

@@ -200,3 +200,46 @@ bool pet_ui_shell_setting_value_text(const pet_config_t *config, int action,
         return false;
     }
 }
+
+pet_ui_voice_degrade_t pet_ui_shell_voice_degrade(const pet_ui_voice_state_t *state)
+{
+    pet_ui_voice_degrade_t out = {false, true};
+    if (state == NULL) return out;
+    out.voice_ready = state->snapshot_ok && state->ai_available && state->voice_enabled &&
+                      state->ready && !state->faulted;
+    /* 语音不可用只关闭 AI 语音入口；按键、菜单、成长不依赖语音（§4 语音不可用行）。 */
+    out.local_ui_available = true;
+    return out;
+}
+
+pet_ui_network_degrade_t pet_ui_shell_network_degrade(const pet_ui_network_state_t *state)
+{
+    pet_ui_network_degrade_t out = {true, false};
+    if (state == NULL) return out;
+    /* 断网只影响网络类入口；本地成长/宠物/小游戏数据仍有效（§4 网络不可用行）。 */
+    out.local_data_valid = true;
+    out.network_actions = state->network_available || state->cloud_sync_available;
+    return out;
+}
+
+pet_ui_display_degrade_t pet_ui_shell_display_degrade(const pet_ui_display_state_t *state)
+{
+    pet_ui_display_degrade_t out = {true, false, true};
+    if (state == NULL) return out;
+    out.display_healthy = !(state->frame_failed || state->backlight_failed ||
+                            state->timed_out || state->brightness_zero);
+    out.backlight_off = !out.display_healthy;
+    /* 显示失败时维护控制台仍可用（独立于显示帧），与 ui_service 的 refresh 失败分支一致。 */
+    out.console_available = true;
+    return out;
+}
+
+pet_ui_sensor_degrade_t pet_ui_shell_sensor_degrade(const pet_ui_sensor_state_t *state)
+{
+    pet_ui_sensor_degrade_t out = {false, true, true};
+    if (state == NULL) return out;
+    out.climate_available = state->climate_ready;
+    out.ambient_fallback = !state->ambient_ready;
+    out.other_pages_available = true;
+    return out;
+}
