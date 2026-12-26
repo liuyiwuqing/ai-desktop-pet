@@ -2063,3 +2063,14 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 边界：连发只映射菜单内 B=下一项（可连续翻页/调整数值项，数值项每次连发 `adjust_setting` 仍走 `pet_config_submit`，保存中提示「正在保存设置」），未给 TTS 音量等其它场景加连发；BOOT 按钮路径 `pet_growth_input_update` 的按住逻辑未改；实机手感（5Hz 是否过快/过慢）与 HIL 验收待设备；**未提交/未推送**（本次连同台账一并提交后核对远程）。
 
 推送：04 提交 `42f022f` 已推到 `origin/main`（`54299ea..42f022f`，`git ls-remote origin main` 与本地 HEAD 同为 `42f022fe2587eb499554da4edbc29717690f9d5c`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## ARCH-REFACTOR-01 · W2 快捷设置 ≤2 步（2026-12-26，本地验证）
+
+按 `32-architecture-refactoring-plan.md` §3.1/§7.4「亮度/息屏 ≤ 2 步（快捷设置）」，把长按 B 的快捷设置落点从设置页首项改为亮度 +：
+
+- `firmware/components/ui_lvgl/src/ui_shell.h`：新增设置页布局索引常量 `PET_UI_SETTINGS_VOLUME_UP_INDEX=0`、`PET_UI_SETTINGS_BRIGHTNESS_UP_INDEX=2`、`PET_UI_SETTINGS_SCREEN_TIMEOUT_INDEX=4` 与 `PET_UI_QUICK_SETTINGS_INDEX = 亮度 + 索引`（文档注释给出步数口径：长按 B 进设置页算第 1 步；亮度=确认 1 步、息屏=确认第 1 步 + B 短按 2 步内到达）。
+- `firmware/components/ui_lvgl/src/menu_def.c`：设置页顺序调整为「音量 +、音量 -、亮度 +、亮度 -、息屏时长、提示音 +、提示音 -、待机亮度、语音静音、免打扰、清除对话、网络设置、关于版本」（仅交换顺序，13 项动作不变，页内动作不重复仍成立）。
+- `firmware/components/ui_lvgl/src/ui_service.c`：`PET_UI_ACTION_QUICK_SETTINGS` 分支 `selection` 由 0 改为 `PET_UI_QUICK_SETTINGS_INDEX`（菜单打开落在亮度 +）；其余场景动作表不变。
+- 测试：`firmware/tests/host/test_menu_def.c` 更新设置页项序断言（`items[2]=BRIGHTNESS_UP`、`items[4]=SCREEN_TIMEOUT`）；`firmware/tests/host/test_ui_shell.c::test_quick_setting_reach` 先用 `menu_def` 校验索引常量一致，再用 `pet_growth_input_*` 实跑：快捷索引下确认 → 亮度 +（菜单保持打开可连续调），B 短按一次到亮度 −、再一次到息屏时长并确认，越界回绕仍可继续移动；`tools/ci/test_host.sh` 的 `test_ui_shell` 段链接 `menu_def.c`/`growth_input.c`，`-I hal_inc`。
+- 验证：`bash tools/ci/test_host.sh` exit=0（输出 `ui shell: setting step/clamp/cycle/text and quick-setting reach passed`、`menu def: ... passed`、`growth input: ... passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`ui_service.c`/`menu_def.c`/`ui_shell.c` 无 warning。
+- 边界：只调整「长按 B 进设置页后的落点 + 设置页项序」，未新增独立快捷设置弹层/摇杆直达；音量 + 从索引 2 回退 2 项到索引 0；息屏时长需在菜单内再用 B 短按 2 次（即长按 B 后共 2 次「下一项」+ 1 次确认）；HIL 场景表逐项验收与实机手感待设备；**未提交/未推送**（本次连同台账一并提交后核对远程）。

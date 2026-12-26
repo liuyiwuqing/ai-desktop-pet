@@ -26,6 +26,15 @@ typedef struct {
  * 且 next=*config。纯函数：不修改输入、不写 Flash。 */
 pet_ui_setting_adjust_t pet_ui_shell_adjust_setting(const pet_config_t *config, int action);
 
+/* 设置页（PET_MENU_SETTINGS）布局索引：菜单表本体仍在 menu_def.c，这里只固化
+ * 快捷设置需要直达的条目位置，供快捷设置定位与主机测试校验（ARCH 方案 §7.4：
+ * 待机长按 B 进入设置页后，落在亮度 +（索引 2）；亮度 = 确认 1 步，息屏时长
+ * 为索引 4 = 确认 1 步 + B 短按 2 步）。 */
+#define PET_UI_SETTINGS_VOLUME_UP_INDEX 0
+#define PET_UI_SETTINGS_BRIGHTNESS_UP_INDEX 2
+#define PET_UI_SETTINGS_SCREEN_TIMEOUT_INDEX 4
+#define PET_UI_QUICK_SETTINGS_INDEX PET_UI_SETTINGS_BRIGHTNESS_UP_INDEX
+
 /* 生成与旧 ui_service 相同的反馈文本（"音量 N"、"亮度 N"、"提示音 N"、
  * "待机亮度 N"、"息屏 N 秒" / "息屏 关闭"）；未知动作返回 false 且 out[0]='\0'。 */
 bool pet_ui_shell_setting_text(const pet_ui_setting_adjust_t *adjust, int action,

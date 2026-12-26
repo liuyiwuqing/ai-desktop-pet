@@ -53,14 +53,16 @@ static const pet_menu_item_t ai_items[] = {
     {PET_GROWTH_MENU_AI_DND, PET_MENU_NO_PAGE, "免打扰"},
     {PET_GROWTH_MENU_AI_CLEAR, PET_MENU_NO_PAGE, "清除对话"},
 };
+/* 设置页顺序即快捷设置可达性（ARCH 方案 §7.4）：索引 2=亮度 +、索引 4=息屏时长，
+ * 与 ui_shell.h 的 PET_UI_SETTINGS_*_INDEX 一一对应；test_ui_shell 校验两者一致。 */
 static const pet_menu_item_t settings_items[] = {
     {PET_MENU_VOLUME_UP, PET_MENU_NO_PAGE, "音量 +"},
     {PET_MENU_VOLUME_DOWN, PET_MENU_NO_PAGE, "音量 -"},
     {PET_MENU_BRIGHTNESS_UP, PET_MENU_NO_PAGE, "亮度 +"},
     {PET_MENU_BRIGHTNESS_DOWN, PET_MENU_NO_PAGE, "亮度 -"},
+    {PET_MENU_SCREEN_TIMEOUT, PET_MENU_NO_PAGE, "息屏时长"},
     {PET_MENU_SFX_UP, PET_MENU_NO_PAGE, "提示音 +"},
     {PET_MENU_SFX_DOWN, PET_MENU_NO_PAGE, "提示音 -"},
-    {PET_MENU_SCREEN_TIMEOUT, PET_MENU_NO_PAGE, "息屏时长"},
     {PET_MENU_IDLE_BRIGHTNESS, PET_MENU_NO_PAGE, "待机亮度"},
     {PET_GROWTH_MENU_AI_MUTE, PET_MENU_NO_PAGE, "语音静音"},
     {PET_GROWTH_MENU_AI_DND, PET_MENU_NO_PAGE, "免打扰"},

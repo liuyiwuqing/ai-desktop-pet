@@ -36,9 +36,11 @@ int main(void)
     assert(ai->items[1].action == PET_GROWTH_MENU_AI_MUTE);
     assert(ai->items[2].action == PET_GROWTH_MENU_AI_DND);
     assert(ai->items[3].action == PET_GROWTH_MENU_AI_CLEAR);
+    /* 设置页顺序即快捷设置可达性（ARCH 方案 §7.4）：索引 2=亮度 +、索引 4=息屏时长。 */
     assert(pet_menu_page(PET_MENU_SETTINGS)->count == 13);
     assert(pet_menu_page(PET_MENU_SETTINGS)->items[0].action == PET_MENU_VOLUME_UP);
-    assert(pet_menu_page(PET_MENU_SETTINGS)->items[6].action == PET_MENU_SCREEN_TIMEOUT);
+    assert(pet_menu_page(PET_MENU_SETTINGS)->items[2].action == PET_MENU_BRIGHTNESS_UP);
+    assert(pet_menu_page(PET_MENU_SETTINGS)->items[4].action == PET_MENU_SCREEN_TIMEOUT);
     assert(pet_menu_page(PET_MENU_SYSTEM)->count == 1);
     assert(pet_menu_page(PET_MENU_SYSTEM)->items[0].action == PET_MENU_ABOUT);
     /* 页内动作互不重复，保证选择无歧义。 */

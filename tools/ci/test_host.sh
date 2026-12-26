@@ -402,8 +402,11 @@ build_and_run test_input_arbiter \
     "${repo_root}/firmware/tests/host/test_input_arbiter.c"
 
 build_and_run test_ui_shell \
-    -I "${contracts_inc}" -I "${repo_root}/firmware/components/ui_lvgl/src" \
+    -I "${hal_inc}" -I "${contracts_inc}" \
+    -I "${repo_root}/firmware/components/ui_lvgl/src" \
     "${repo_root}/firmware/components/ui_lvgl/src/ui_shell.c" \
+    "${repo_root}/firmware/components/ui_lvgl/src/menu_def.c" \
+    "${repo_root}/firmware/components/ui_lvgl/src/growth_input.c" \
     "${repo_root}/firmware/tests/host/test_ui_shell.c"
 
 build_and_run test_startup \

@@ -717,7 +717,8 @@ static void key_dispatch(ui_context_t *ui, const pet_key_event_t *event, uint32_
         if (!ui->growth_input.menu) { /* 待机长按 B 直达设置分类 */
             pet_growth_input_open_menu(&ui->growth_input, now);
             ui->growth_input.page = (uint8_t)PET_MENU_SETTINGS;
-            ui->growth_input.selection = 0;
+            /* ARCH §7.4 快捷设置 ≤2 步：落在亮度 +（亮度 1 步、息屏 2 步到达）。 */
+            ui->growth_input.selection = PET_UI_QUICK_SETTINGS_INDEX;
             ui->growth_input.last_menu_ms = now;
         }
         break;
