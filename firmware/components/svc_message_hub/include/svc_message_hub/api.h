@@ -46,3 +46,6 @@ uint8_t pet_message_hub_depth(void);
 
 /* 仅限制新投递；缩小后保留所有已接受消息，直到自然确认/过期。 */
 esp_err_t pet_message_hub_set_limit(uint8_t capacity);
+
+/* 观测（W0 写放大基线）：消息快照落盘次数与累计写入字节，成功落盘才计数。 */
+void pet_message_hub_write_metrics(uint32_t *saves, uint32_t *bytes);

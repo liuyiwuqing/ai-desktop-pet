@@ -55,6 +55,7 @@ struct wss_owner {
     char uri[PET_XZ_WSS_URI_BYTES + 1];
     char headers[PET_XZ_WSS_TOKEN_BYTES + 2 * PET_XZ_WSS_ID_BYTES + 128];
     char ca[PET_XZ_WSS_CA_BYTES + 1];
+    bool tls_retry_once; /* R1：本轮 TLS 分配失败后已释放重试一次 */
     QueueHandle_t tx, rx;
     pet_opus_t opus;
     pet_xz_t protocol;
@@ -337,6 +338,7 @@ static void deliver_failure(wss_owner_t *owner)
 static esp_err_t open_turn(wss_owner_t *owner, uint32_t turn)
 {
     owner->active_turn = turn;
+    owner->tls_retry_once = false; /* 每回合重试一次，避免同一连接反复重建 */
     uint32_t epoch = 0;
     const pet_xz_result_t result = pet_xz_begin(&owner->protocol, turn, &epoch);
     owner->binding = (connection_binding_t){.owner = owner, .epoch = epoch};
@@ -361,6 +363,16 @@ static esp_err_t open_turn(wss_owner_t *owner, uint32_t turn)
     esp_err_t error = esp_websocket_register_events(owner->socket, WEBSOCKET_EVENT_ANY,
                                                     on_socket, &owner->binding);
     if (error == ESP_OK) error = esp_websocket_client_start(owner->socket);
+    /* R1：TLS/PSRAM 分配失败时释放客户端并重试一次，避免单次连接关闭直接结束本轮（ARCH §4）。 */
+    if (error != ESP_OK && error != ESP_ERR_INVALID_STATE && !owner->tls_retry_once) {
+        owner->tls_retry_once = true;
+        esp_websocket_client_destroy(owner->socket);
+        owner->socket = esp_websocket_client_init(&config);
+        if (owner->socket == NULL) return ESP_ERR_NO_MEM;
+        error = esp_websocket_register_events(owner->socket, WEBSOCKET_EVENT_ANY,
+                                              on_socket, &owner->binding);
+        if (error == ESP_OK) error = esp_websocket_client_start(owner->socket);
+    }
     return error;
 }
 

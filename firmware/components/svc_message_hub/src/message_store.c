@@ -21,6 +21,7 @@ static const char *TAG = "msg_store";
 static uint8_t *s_buffer;
 /* 损坏时 load 可回退另一代；后续写入必须保护实际恢复的那一代。 */
 static int s_active_generation = -1;
+static uint32_t s_saves, s_saved_bytes;
 
 static const char *generation_key(uint8_t generation)
 {
@@ -98,6 +99,14 @@ esp_err_t pet_message_store_load(pet_message_snapshot_t *out)
     return ESP_ERR_INVALID_STATE;
 }
 
+void pet_message_store_metrics(pet_message_store_metrics_t *out)
+{
+    if (out != NULL) {
+        out->saves = s_saves;
+        out->saved_bytes = s_saved_bytes;
+    }
+}
+
 esp_err_t pet_message_store_save(const pet_message_snapshot_t *snapshot)
 {
     if (snapshot == NULL || s_buffer == NULL || snapshot->count > PET_MESSAGE_QUEUE_CAPACITY ||
@@ -119,6 +128,11 @@ esp_err_t pet_message_store_save(const pet_message_snapshot_t *snapshot)
     if (err != ESP_OK)
         return err;
     err = pet_storage_save(STORE_NAMESPACE, generation_key(next), s_buffer, length);
+    if (err == ESP_OK) {
+        /* 写放大观测（ARCH-O3）：只统计已落盘字节，不含 remove/active 切换。 */
+        s_saves++;
+        s_saved_bytes += pet_storage_last_write_bytes();
+    }
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "write %s failed: %s", generation_key(next), esp_err_to_name(err));
         return err;

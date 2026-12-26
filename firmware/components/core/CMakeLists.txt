@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "src/event_bus.c"
+        "src/startup.c"
     INCLUDE_DIRS
         "include"
     REQUIRES

@@ -3,6 +3,7 @@
 #include "app_diagnostics.h"
 #include "app_behavior.h"
 #include "app_recovery.h"
+#include "app_startup.h"
 #include "app_ota_remote.h"
 
 #include <inttypes.h>
@@ -264,7 +265,11 @@ static void message_ack_task(void *arg)
             if(epoch&&(!last_summary||epoch<last_summary||epoch-last_summary>=30)) {
                 char summary[1536];
                 if(app_summary_json(s_device_id,epoch,summary,sizeof(summary))==ESP_OK&&
-                    pet_net_publish_topic(PET_NET_TOPIC_TELEMETRY,summary,strlen(summary),true)==ESP_OK)last_summary=epoch;
+                    pet_net_publish_topic(PET_NET_TOPIC_TELEMETRY,summary,strlen(summary),true)==ESP_OK){
+                    pet_storage_metrics_t nvs;pet_storage_metrics(&nvs);
+                    ESP_LOGI(TAG,"telemetry nvsWrites=%u nvsFailures=%u heapInternal=%u w0=1",(unsigned)nvs.write_attempts,(unsigned)nvs.write_failures,(unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+                    last_summary=epoch;
+                }
             }
         }
         vTaskDelay(pdMS_TO_TICKS(1000));
@@ -455,6 +460,26 @@ esp_err_t app_start(void)
 
     ESP_ERROR_CHECK(pet_event_bus_init());
     ESP_ERROR_CHECK(pet_event_bus_subscribe(PET_EVT_BOOT, on_boot));
+    /* W1/O2：启动表拓扑校验（纯计算）；不改变下方按 #if 的启动顺序，表与代码不一致时可观测。 */
+    {
+        size_t startup_count = 0;
+        const pet_startup_item_t *startup = app_startup_items(&startup_count);
+        uint8_t startup_order[PET_STARTUP_MAX];
+        const esp_err_t plan = pet_startup_plan(startup, startup_count, startup_order,
+                                                 sizeof(startup_order));
+        ESP_LOGI(TAG, "startup plan: items=%u plan=%s", (unsigned)startup_count,
+                 plan == ESP_OK ? "ok" : esp_err_to_name(plan));
+        if (plan == ESP_OK) {
+            /* 顺序输出到日志便于与下方实际启动顺序比对（ACC-05/五预设回归）。 */
+            char order_text[PET_STARTUP_MAX * 16];
+            size_t used = 0;
+            for (size_t i = 0; i < startup_count && used + 16 < sizeof(order_text); ++i) {
+                used += (size_t)snprintf(order_text + used, sizeof(order_text) - used, "%s%s",
+                                         i ? ">" : "", startup[startup_order[i]].name);
+            }
+            ESP_LOGI(TAG, "startup order: %s", order_text);
+        }
+    }
     esp_err_t settings_error = pet_config_init();
     if (settings_error == ESP_OK) settings_error = pet_config_worker_start();
     if (settings_error != ESP_OK)

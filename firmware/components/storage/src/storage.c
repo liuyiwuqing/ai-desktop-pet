@@ -2,8 +2,9 @@
 
 #include <string.h>
 #include <stdatomic.h>
-static _Atomic uint32_t write_attempts,write_failures,remove_attempts;
+static _Atomic uint32_t write_attempts,write_failures,remove_attempts,last_write_bytes;
 
+#include "esp_heap_caps.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 
@@ -117,7 +118,17 @@ esp_err_t pet_storage_save(const char *ns,const char *key,const void *data,size_
 {
     atomic_fetch_add(&write_attempts,1);esp_err_t error=save_blob(ns,key,data,size);
     if (error!=ESP_OK) atomic_fetch_add(&write_failures,1);
+    else atomic_store(&last_write_bytes,(uint32_t)size);
     return error;
+}
+uint32_t pet_storage_last_write_bytes(void)
+{
+    return atomic_load(&last_write_bytes);
+}
+void pet_storage_heap_report(unsigned *internal_free, unsigned *psram_free)
+{
+    if (internal_free) *internal_free = (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (psram_free) *psram_free = (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 esp_err_t pet_storage_save_str(const char *ns,const char *key,const char *value)
 {

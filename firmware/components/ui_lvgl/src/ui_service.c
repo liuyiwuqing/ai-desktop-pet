@@ -22,6 +22,7 @@
 #include "esp_app_desc.h"
 #if CONFIG_PET_INPUT_TRIPLE
 #include "key_actions.h"
+#include "input_arbiter.h"
 #endif
 #if CONFIG_PET_EXT_LIGHT_SENSOR
 #include "pet/hal/ambient_light.h"
@@ -632,22 +633,32 @@ static void handle_selection(ui_context_t *ui, int selected, uint32_t epoch)
 #endif
 
 #if CONFIG_PET_INPUT_TRIPLE
-/* 三键场景判定（优先级从高到低）：息屏 > 消息 > AI 对话 > 播报 > 菜单 > 主页。 */
+/* 三键场景判定（ARCH 方案 §1.2）：优先级由 input_arbiter 的纯逻辑给出，
+ * 这里只把输入状态填入并映射为按键动作表使用的场景枚举。 */
 static pet_ui_scene_t key_scene(const ui_context_t *ui)
 {
-    if (ui->screen_off) return PET_UI_SCENE_SCREEN_OFF;
-    if (ui->presenter.id[0] != '\0') return PET_UI_SCENE_MESSAGE;
+    pet_input_state_t state = {0};
+    state.screen_off = ui->screen_off;
+    state.message_visible = ui->presenter.id[0] != '\0';
 #if PET_UI_AI
     /* 会话窗口与 LISTENING 同场景：A=结束会话，C 按住续说，C 长按静音。 */
-    if (ui->ai_available && ui->ai_snapshot.capture_active &&
+    state.ai_capture_active = ui->ai_available && ui->ai_snapshot.capture_active &&
         (ui->ai_snapshot.view.state == PET_AI_LISTENING ||
-         ui->ai_snapshot.view.state == PET_AI_CONVERSATION)) return PET_UI_SCENE_AI_TALK;
-    if (ui->ai_available && ui->ai_snapshot.playback_active) return PET_UI_SCENE_TTS_PLAYBACK;
+         ui->ai_snapshot.view.state == PET_AI_CONVERSATION);
+    state.ai_playback_active = ui->ai_available && ui->ai_snapshot.playback_active;
 #endif
 #if CONFIG_PET_MODULE_GROWTH_ENABLED || PET_UI_AI
-    if (ui->growth_input.menu) return PET_UI_SCENE_MENU;
+    state.menu_open = ui->growth_input.menu;
 #endif
-    return PET_UI_SCENE_HOME;
+    switch (pet_input_scene_resolve(&state)) {
+    case PET_INPUT_SCENE_SCREEN_OFF: return PET_UI_SCENE_SCREEN_OFF;
+    case PET_INPUT_SCENE_MESSAGE: return PET_UI_SCENE_MESSAGE;
+    case PET_INPUT_SCENE_AI_TALK: return PET_UI_SCENE_AI_TALK;
+    case PET_INPUT_SCENE_TTS_PLAYBACK: return PET_UI_SCENE_TTS_PLAYBACK;
+    case PET_INPUT_SCENE_MENU: return PET_UI_SCENE_MENU;
+    case PET_INPUT_SCENE_HOME:
+    default: return PET_UI_SCENE_HOME;
+    }
 }
 
 static void key_dispatch(ui_context_t *ui, const pet_key_event_t *event, uint32_t epoch)

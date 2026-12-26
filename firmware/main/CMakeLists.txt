@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "main.c"
         "app/app.c"
+        "app/app_startup.c"
         "app/ai_startup.c"
         "app/app_tools.c"
         "app/app_behavior.c"

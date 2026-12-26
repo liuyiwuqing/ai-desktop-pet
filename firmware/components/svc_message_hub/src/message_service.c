@@ -451,6 +451,14 @@ uint8_t pet_message_hub_depth(void)
     return count;
 }
 
+void pet_message_hub_write_metrics(uint32_t *saves, uint32_t *bytes)
+{
+    pet_message_store_metrics_t m = {0};
+    pet_message_store_metrics(&m);
+    if (saves != NULL) *saves = m.saves;
+    if (bytes != NULL) *bytes = m.saved_bytes;
+}
+
 esp_err_t pet_message_hub_set_limit(uint8_t capacity)
 {
     if (!capacity || capacity>PET_MESSAGE_QUEUE_CAPACITY) return ESP_ERR_INVALID_ARG;

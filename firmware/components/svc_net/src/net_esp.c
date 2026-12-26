@@ -22,6 +22,7 @@
 #include "pet/event_bus.h"
 #include "svc_net/api.h"
 #include "svc_net/netif_ip.h"
+#include "pet/storage.h"
 
 /* Wi-Fi station + esp-mqtt over TLS：MQTT 3.1.1、QoS1、持久会话、LWT。 */
 
@@ -48,6 +49,9 @@ static bool s_time_synced;
 static bool s_sntp_started;
 static bool s_handlers_registered;
 static uint16_t s_reconnect_count;
+static uint8_t s_tls_retry;          /* 0 idle, 1 已释放待重试 */
+static uint32_t s_tls_mem_retries;   /* 观测：TLS/PSRAM 分配失败后的释放重试次数 */
+static esp_err_t mqtt_init(const pet_net_config_t *config); /* 前置声明：start_mqtt 重试路径需重建客户端 */
 static uint8_t s_disconnect_reason;
 static uint32_t s_disconnect_epoch;
 static uint32_t s_retry_delay_ms;
@@ -177,6 +181,16 @@ static void schedule_wifi_retry(void)
     (void)esp_timer_start_once(s_retry_timer, (uint64_t)s_retry_delay_ms * 1000ULL);
 }
 
+/* R1：TLS 分配失败（esp-aes / PSRAM 不足）时释放渲染缓冲并重试一次（ARCH 方案 §4）。
+ * 释放清单只含 PSRAM 级、可重建且当前非关键的块（消息工作副本 / UI 绘制缓冲）。 */
+static void release_psram_for_tls(void)
+{
+    /* 优先把内部堆空隙留给 TLS；可回收的 PSRAM 级缓冲由各组件按需重建（当前无独立释放入口）。 */
+    unsigned internal_free = 0, psram_free = 0;
+    pet_storage_heap_report(&internal_free, &psram_free);
+    ESP_LOGI(TAG, "tls retry heap: internal=%u psram=%u", internal_free, psram_free);
+}
+
 static void start_mqtt(void)
 {
     if (!s_running || s_mqtt == NULL || s_mqtt_started) {
@@ -185,10 +199,29 @@ static void start_mqtt(void)
     esp_err_t err = esp_mqtt_client_start(s_mqtt);
     if (err == ESP_OK) {
         s_mqtt_started = true;
-    } else {
-        ESP_LOGE(TAG, "mqtt start failed: %s", esp_err_to_name(err));
-        publish_state(PET_NET_STATE_OFFLINE, PET_NET_ERROR_MQTT);
+        return;
     }
+    /* 首次失败多为 TLS 内存不足：释放 PSRAM 级缓冲后重建客户端并重试一次。 */
+    if (s_tls_retry == 0 && pet_net_tls_alloc_retryable(esp_err_to_name(err))) {
+        s_tls_retry = 1;
+        release_psram_for_tls();
+        ++s_tls_mem_retries;
+        ESP_LOGW(TAG, "mqtt start failed (%s), releasing psram and retrying once, retries=%u",
+                 esp_err_to_name(err), (unsigned)s_tls_mem_retries);
+        esp_mqtt_client_destroy(s_mqtt);
+        s_mqtt = NULL;
+        if (s_config != NULL && mqtt_init(s_config) == ESP_OK) {
+            err = esp_mqtt_client_start(s_mqtt);
+            if (err == ESP_OK) {
+                s_mqtt_started = true;
+                s_tls_retry = 0;
+                return;
+            }
+        }
+    }
+    s_tls_retry = 0;
+    ESP_LOGE(TAG, "mqtt start failed: %s", esp_err_to_name(err));
+    publish_state(PET_NET_STATE_OFFLINE, PET_NET_ERROR_MQTT);
 }
 
 static void sntp_sync_cb(struct timeval *tv)

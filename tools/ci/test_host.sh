@@ -393,6 +393,17 @@ build_and_run test_key_input \
     "${repo_root}/firmware/components/ui_lvgl/src/key_actions.c" \
     "${repo_root}/firmware/tests/host/test_key_input.c"
 
+build_and_run test_input_arbiter \
+    -I "${repo_root}/firmware/components/ui_lvgl/src" \
+    "${repo_root}/firmware/components/ui_lvgl/src/input_arbiter.c" \
+    "${repo_root}/firmware/tests/host/test_input_arbiter.c"
+
+build_and_run test_startup \
+    -I "${repo_root}/firmware/tests/host/support" -I "${contracts_inc}" \
+    -I "${repo_root}/firmware/components/core/include" \
+    "${repo_root}/firmware/components/core/src/startup.c" \
+    "${repo_root}/firmware/tests/host/test_startup.c"
+
 build_and_run test_ambient_light \
     -I "${hal_inc}" \
     "${repo_root}/firmware/components/pet_hal/src/ambient_light.c" \

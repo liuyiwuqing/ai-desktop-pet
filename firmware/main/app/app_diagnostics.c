@@ -125,6 +125,13 @@ esp_err_t app_diagnostics_json(char *out,size_t capacity)
     cJSON_AddNumberToObject(r,"eventsDropped",pet_event_bus_dropped());
     pet_storage_metrics_t nvs;pet_storage_metrics(&nvs);
     cJSON_AddNumberToObject(r,"nvsWrites",nvs.write_attempts);cJSON_AddNumberToObject(r,"nvsFailures",nvs.write_failures);
+    /* W0 写放大基线：消息快照落盘次数与累计字节（O3 先测后选的数据来源）。 */
+    uint32_t msgSaves=0,msgBytes=0;pet_message_hub_write_metrics(&msgSaves,&msgBytes);
+    cJSON_AddNumberToObject(r,"msgStoreSaves",msgSaves);cJSON_AddNumberToObject(r,"msgStoreBytes",msgBytes);
+    /* R1 内部堆低水位（80 KB = 81920 B）：低于阈值置位，诊断与遥测可见。 */
+    unsigned internal_free=heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+    cJSON_AddNumberToObject(r,"internalLowWater",internal_free<81920u?1:0);
+    cJSON_AddNumberToObject(r,"heapLowWater",internal_free<81920u?1:0);
     cJSON_AddNumberToObject(r,"unread",pet_message_hub_depth());
     cJSON_AddNumberToObject(r,"pendingAcks",pet_message_hub_pending_acks());
     cJSON_AddStringToObject(r,"firmwareIdentity",pet_ota_identity_marker());

@@ -206,6 +206,17 @@ static void test_presence(void)
     CHECK(pet_net_presence_format(payload, 12, "dodo-01", true, 1794362400) == -1);
 }
 
+static void test_tls_alloc_retry()
+{
+    /* ARCH §4 R1：TLS 分配失败才重试一次，协议/配置错误不重试。 */
+    CHECK(pet_net_tls_alloc_retryable("ESP_ERR_NO_MEM"));
+    CHECK(pet_net_tls_alloc_retryable("ESP_ERR_TLS_FAIL") == false); /* 协议/证书类不重试 */
+    CHECK(pet_net_tls_alloc_retryable("ESP_ERR_TIMEOUT"));
+    CHECK(!pet_net_tls_alloc_retryable("ESP_ERR_INVALID_STATE"));
+    CHECK(!pet_net_tls_alloc_retryable("ESP_FAIL"));
+    CHECK(!pet_net_tls_alloc_retryable(NULL));
+}
+
 int main(void)
 {
     test_device_id();
@@ -213,6 +224,7 @@ int main(void)
     test_config_validation();
     test_names();
     test_presence();
+    test_tls_alloc_retry();
 
     if (s_failures != 0) {
         printf("%d check(s) failed\n", s_failures);

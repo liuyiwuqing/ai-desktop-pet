@@ -16,3 +16,7 @@ esp_err_t pet_message_store_load(pet_message_snapshot_t *out);
 
 /* 编码并写入非活动代，成功后再切换 active。 */
 esp_err_t pet_message_store_save(const pet_message_snapshot_t *snapshot);
+
+/* 写放大观测（W0/O3）：累计成功落盘的快照次数与字节数，含 active 切换之外的全部 blob。 */
+typedef struct { uint32_t saves, saved_bytes; } pet_message_store_metrics_t;
+void pet_message_store_metrics(pet_message_store_metrics_t *out);

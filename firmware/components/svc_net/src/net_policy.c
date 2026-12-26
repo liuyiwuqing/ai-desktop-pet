@@ -180,3 +180,13 @@ const char *pet_net_error_name(pet_net_error_t error)
     }
     return s_error_names[error];
 }
+
+bool pet_net_tls_alloc_retryable(const char *error_name)
+{
+    if (error_name == NULL) return false;
+    /* 堆不足（NO_MEM/ALLOC）与 TLS 握手超时（可能因内存紧张拉长）可重试一次；
+     * 协议/证书/配置类错误（INVALID/FAIL）不重试。 */
+    return strstr(error_name, "NO_MEM") != NULL || strstr(error_name, "ALLOC") != NULL ||
+           (strstr(error_name, "ESP_ERR_TLS") != NULL && strstr(error_name, "FAIL") == NULL) || strstr(error_name, "TIMEOUT") != NULL ||
+           strstr(error_name, "timed out") != NULL;
+}

@@ -1,6 +1,8 @@
 # 32 · 架构级重构设计方案（桌面宠物一体化架构）
 
-状态：设计方案（2026-12-26）。依据仓库真实源码与台账现状（04 `75d9493`，CORE `2855fd4`）编写，是设计输入，不是完成记录；实施按 W1–W6 切片推进并在 [18](18-requirements-and-progress.md) 记账。
+状态：设计方案（2026-12-26）。依据仓库真实源码与台账现状（04 `75d9493`，CORE `2855fd4`）编写，是设计输入，不是完成记录；实施按 W0–W6 切片推进并在 [18](18-requirements-and-progress.md) 记账。
+
+> 2026-12-26 修订（P0 优化点）：本版在保持目标与范围不变的前提下，落实五项 P0 修订——O1 CORE 摄入容忍落点、O2 声明式启动表与拓扑校验、O3 写放大先测后选、O4 W0 基线与工具清单、O5 full 预设体积口径收口。同时按源码复核结果修正三处现状：外观回执设备侧已产出五种负向状态（`companion_sync.c`）；`nexus_pet.bin` 本地证据为 3,736,944 B；壳层实际为 17 组件（`core`/`storage`/`pet_hal`/`bsp_dodo_s3_lcd`/`presentation` + 11 个 `svc_*`）。文末第 11 节给出 P0 量化分析。
 
 范围：管理中心（`nexus-core` + Vue 管理台）、ESP32 端固件（`04-ai-desktop-pet/firmware`）、宠物软件（设备内成长/伙伴/宠物交互 + 管理台伙伴空间）三端一体化架构。本文不新增功能清单之外的需求；所有目标均为可验证的工程目标。
 
@@ -10,7 +12,7 @@
 
 | 端 | 真实结构 | 规模 | 边界问题 |
 | --- | --- | --- | --- |
-| ESP32 固件 | `firmware/main`（组合根 + 11 个 app 编排文件）+ 17 个组件（`core`/`storage`/`pet_hal`/`bsp_dodo_s3_lcd`/`presentation` + 12 个 `svc_*`）+ 2 个扩展（`device_control`/`servo`）+ 1 板型 `board.json` | 自研 C/H 约 22,795 行；约 18 个任务、15+ 主题 | `ui_service.c` 1,324 行内联 9 个领域；`ai_agent.c`/`xiaozhi_wss.c`/`net_esp.c` 各 700–930 行；`app.c` 627 行按 `#if CONFIG_*` 线性拼装 |
+| ESP32 固件 | `firmware/main`（组合根 + 11 个 app 编排文件）+ 17 个组件（`core`/`storage`/`pet_hal`/`bsp_dodo_s3_lcd`/`presentation` + 11 个 `svc_*`：ai_agent/audio/climate/config/focus/growth/intent/message_hub/net/ota/setup）+ 2 个扩展（`device_control`/`servo`）+ 1 板型 `board.json` | 自研 C/H 约 22,795 行；约 18 个任务、15+ 主题 | `ui_service.c` 1,324 行内联 9 个领域；`ai_agent.c`/`xiaozhi_wss.c`/`net_esp.c` 各 700–930 行；`app.c` 627 行按 `#if CONFIG_*` 线性拼装 |
 | 管理中心 | Spring Boot 模块化单进程，93 个 Java 文件（`inbox`/`delivery`/`device`/`automation`/`routing`/`ai`/`security`/`web` 等）+ Vue 3 管理台（34 个面板组件、12 个导航入口）+ Flyway V1–V29 + Mosquitto TLS + PostgreSQL 17 | Java 7,301 行；Vue/TS 8,691 行 | 管理台 12 页按“消息/投递/路由/模板/自动化”平铺，设备与伙伴分散在“设备/伙伴”两页；`App.vue` 898 行仍为单壳多分支 |
 | 宠物软件 | 设备侧：`svc_growth`（双槽 v5、256 B 存档、六类根菜单、三小游戏、衣橱/摆件/主题、回忆）+ `presentation`（纯逻辑）+ LVGL 表现；管理台侧：`PetPanel`/`QitomoCabin`/`companion.ts` 做伙伴空间与外观预览 | 设备成长/伙伴约 1,200 行 C；管理台伙伴约 900 行 | 成长结算与管理台镜像两套档案独立结算；外观命令在线确认（30 s 有效、落盘 ACK）；离线只存草案 |
 
@@ -27,7 +29,7 @@
 | P1 | 固件音频链路 | 长回答播放欠载（HW-08 记录 24 次） | ESP-SR 唤醒实时运行、语音、显示、MQTT 同抢 CPU0/CPU1；DSP 推理与前端占用 | `svc_ai_agent`、`svc_audio`、docs[01]/[22] |
 | P2 | 固件 UI 主循环 | 单线程 `ui_task` 每轮 20 ms 轮询全部领域并同步刷新 | 全部状态机内联；`vTaskDelay(pdMS_TO_TICKS(20))`；息屏/待机/专注/气候/伙伴/消息/AI 全部在 1 个 1,300 行函数内 | `ui_service.c:878` |
 | P3 | 固件存储写入 | 消息每次变更整份快照写 NVS（最多 8 条 + 去重环 + ack） | `commit_locked` 无差分写入；`message_service.c:47` | 结构可证，缺写放大实测 |
-| P4 | 固件构建产物体积 | full 预设 `nexus_pet.bin` = 3,754,608 B，占 4 MB 槽 89.5% | 全量功能编译进入镜像（气候/舵机/摇杆/光敏/设备控制/OTA/同步全开） | `build-evidence.json` |
+| P4 | 固件构建产物体积 | full 预设 `nexus_pet.bin` = 3,736,944 B（本地证据），占 4 MB 槽 89.1% | 全量功能编译进入镜像（气候/舵机/摇杆/光敏/设备控制/OTA/同步全开） | `firmware/build-matrix/full/build-evidence.json`（`artifacts[].bytes`） |
 | P5 | 固件遥测/心跳 | 30 s 级遥测 + 5 s 变化即记 + 30 s 稳定一条 | 采样规则以“变化即写”为原则，未做聚合/降采样 | docs[18] TELEMETRY-01 |
 | P6 | 管理中心 | 管理台首屏 JS 471→324 kB（已优化 31%）；12 页全量数据按页请求 | 仍在单壳 `App.vue` 898 行；面板间无统一数据层；服务端多个 `@Scheduled(fixedDelay=1000)` 轮询 | CONSOLE-16、CORE sources |
 | P7 | 三端观测 | 设备侧指标只有 `pet_ui_metrics`/`playback_underruns`/`inference_count` 等零散计数；观测脚本事故（23 h 401） | TX 队列满即阻塞调用方；缺端到端 trace/告警链路 | OBSERVE-REPORT-01 |
@@ -39,9 +41,9 @@
 | R1 内存 | NVS 命名空间容量混淆（曾续增长并吃掉 `msg_inbox`）；TLS 分配失败 `esp-aes: Failed to allocate memory` 致单次连接关闭 | doc[00] §6；INT-01-S6 实机 | 无内部堆水位低阈值预警、无 TLS 内存回退 |
 | R2 任务/并发 | 事件任务曾因过期 Queue Set 通知返回导致待机崩溃 | HW-09 修复 | 事件任务恢复逻辑已修，但“通知不带事件”模型仍脆弱 |
 | R3 启动顺序 | 成长/伙伴同步在 device_id 加载前初始化 → 计数恒 0、CORE 静默丢弃 | ACC-05 | 组合根无依赖声明，启动顺序靠注释约定 |
-| R4 契约静默 | 遥测 `config` 含新字段被 CORE 整条拒绝（1 条 `MQTT input rejected`，新样本不入库） | MGMT-TELEMETRY-01 / ACC-01 | CORE 严格字段集仍拒未知字段；拒绝日志不含原因码 |
+| R4 契约静默 | 遥测 `config` 含新字段被 CORE 整条拒绝（1 条 `MQTT input rejected`，新样本不入库） | MGMT-TELEMETRY-01 / ACC-01 | 落点在 CORE 摄入层：`MqttTransport` 的 `MQTT input rejected: {}` 只记异常类名，`ManagementCodec.parse/payload` 字段白名单仍拒未知字段；拒绝日志不含原因码 |
 | R5 观测 | 采集脚本令牌抓取失败 23 h 401；脚本未入版本库；`image prune` 清掉回滚镜像 | OBSERVE-REPORT-01、OPS-ARCHIVE-01 | 观测通道与健康判定未拆分 |
-| R6 数据 | 外观回执只覆盖 `applied`，`rejected/expired/conflict/storage_error/unconfirmed` 未构造；`owned=0` 分支未验 | APPEAR-E2E-01 | 端到端负向链路缺测试 |
+| R6 数据 | 历史记录：外观回执曾只覆盖 `applied`；`owned=0` 分支未验 | APPEAR-E2E-01 | 源码复核：设备侧 `companion_sync.c:61-99` 已按 `growth_result` 构造 `rejected/expired/conflict/storage_error/unconfirmed` 五种负向状态；缺的是 CORE 端状态→审计/原因码/前端分支与逐状态端到端用例 |
 | R7 配置 | `sdkconfig` 被忽略，机器差异靠 `profiles/*.defaults` 人工对齐；曾需补 `companion.defaults` | ACC-05 | 构建可复现性依赖人工 |
 
 ### 0.4 交互痛点
@@ -110,14 +112,14 @@
 | --- | --- | --- | --- |
 | 表现层 | `ui_lvgl`（视图）+ `presentation`（纯逻辑） | Vue 3 管理台（12 页） | 表现层不写存储、不发网络请求（事件/命令产出） |
 | 输入/仲裁层 | `input 仲裁`（BOOT/三键/摇杆/光感→统一事件） | 无 | 所有物理输入归一为 `pet_input_event_t` 后分发 |
-| 领域服务层 | 12 个 `svc_*`，每服务对外只暴露 `api.h` | `inbox/delivery/device/automation/routing/ai/security` | 服务间只经事件总线/公开 API，禁止跨服务私有头 |
+| 领域服务层 | 11 个 `svc_*`，每服务对外只暴露 `api.h` | `inbox/delivery/device/automation/routing/ai/security` | 服务间只经事件总线/公开 API，禁止跨服务私有头 |
 | 核心层 | `core` 事件总线、配置、状态存储、错误码 | Spring DI + 事务 + Outbox | 一次状态变更=一次事务/一次提交 |
 | 基础设施层 | `pet_hal`、`bsp`、`storage`、`svc_net` | PostgreSQL、Mosquitto、Flyway | 可替换实现，不泄漏上层 |
 
 **新增铁律**：
 - 依赖只能向下；领域服务不得 `#include` 其他服务内部头文件（当前 `ui_service.c` 直接包含 `svc_*/api.h` 视为编排层，允许，但不得反向）。
-- 组合根使用**声明式启动表**（`init/start/stop` 函数指针 + 依赖位掩码），由 `app.c` 按拓扑序启动，取代线性 `#if` 顺序；启动失败必须按依赖传播失败并记录原因码（R3 根治）。
-- 管理中心跨模块调用只经接口（Java `interface` + Spring 注入），禁止 Controller 直连 JDBC；MQTT 摄入→持久化→响应全过程必须带 `reasonCode` 日志（R4 根治）。
+- 组合根使用**声明式启动表**（`init/start/stop` 函数指针 + 依赖前驱列表），由 `app.c` 按拓扑序启动，取代线性 `#if` 顺序；启动失败必须按依赖传播失败并记录原因码（R3 根治）。详见 §1.3。
+- 管理中心跨模块调用只经接口（Java `interface` + Spring 注入），禁止 Controller 直连 JDBC；MQTT 摄入→持久化→响应全过程必须带 `reasonCode` 日志（R4 根治）。**容忍落点在 CORE 摄入层**（`MqttTransport` 的摄入回调 + `ManagementCodec`），不是只在遥测 schema 放宽：未知字段默认“留存或显式忽略”，不得整条拒收；坏样本（类型错、缺必填、超长）仍拒收并带 `reasonCode`。详见 §1.4。
 
 ### 1.2 模块职责
 
@@ -133,6 +135,35 @@
 | 管理中心 · `Inbox & Delivery` | 接入(Webhook/Halo/RSS/天气)、去重、路由、模板、投递 outbox | 设备在线状态 |
 | 管理中心 · `Companion` | 只读镜像 + 外观命令（请求/版本/ACK/回读） | 权威数值、解锁判定 |
 | 管理中心 · `Console` | 信息架构、宽带数据层、SSE、错误码映射、可访问性 | 业务规则 |
+
+### 1.3 声明式启动表（R3 根治，O2）
+
+取代 `app.c:448-620` 的线性 `#if` 组装。三点约束：
+
+1. **注册项声明前驱**：`表项 = {name, init, start, stop, deps[], required}`。`deps` 必须在 `init` 之前就绪；`required=false` 的服务失败只降级，不向 UI/网络传播；`required=true` 失败时所有依赖它的项不执行，并按 `failed_dependency` 记录原因码。
+2. **主机可校验**：表必须在主机测试中做拓扑排序 + 环检测 + 前驱存在性检查（不依赖 LVGL/ESP-IDF 即可编译）；真实构建的六预设（default/voice/full/off/tones/duplex，见 `tools/build_matrix.py` 的 `PROFILES`）各自按当前 `CONFIG_*` 编译同一张表的子集，保证预设切换不会悄悄改变启动顺序。
+3. **首启失败面收口**：`settings` 加载必须先于需要 `device_id` 的项（ACC-05 的教训显式化为 `deps=[settings]`），`message_hub`、`growth_sync`、`net` 的可选失败只记录 `ESP_LOGW` + 原因码，不阻断 `/diagnostics` 与恢复模式。
+
+### 1.4 CORE 摄入容忍与 `reasonCode`（R4 根治，O1）
+
+落点在 CORE 摄入层，分三步，均不动既有入站契约语义：
+
+1. **解析层容忍**：`MqttTransport` 的摄入回调（现 `LOG.warn("MQTT input rejected: {}", e.getClass().getSimpleName())`，`MqttTransport.java:93`）改为记录 `reasonCode`（如 `unknown_field`、`type_mismatch`、`missing_field`、`too_large`）与 topic、payload 摘要哈希；未知字段经 `ManagementCodec.parse` 后“留存原值或显式忽略”，不整条拒收。
+2. **验证层仍严格**：保留必填项、类型、长度、取值范围校验；坏样本拒收但必须带 `reasonCode`，并保留原始样本（截断到上限）用于回放。
+3. **全链路可查**：从 `MqttTransport` 到 `ConsoleEvents` 的首屏/列表，`reasonCode` 写入审计或结构化日志；管理台错误提示沿用现有 `errorNames`/`failureText` 兜底，并补新码中文文案（台账 ACC-01 §22 已明言前端未补新码）。
+
+### 1.5 写放大“先测后选”（P3，O3）
+
+`message_store.c` 现状是**双代快照整份写**：每次变更 remove 非活动代 → 写新 blob → 写 active。`commit_locked` 还先对整表做 `memcmp` 判定是否变更。W1 不得直接写“增量日志”，须在 W0 拿到写频率后二选一：
+
+- **A（改次数）**：维持双代快照，合并同一 tick 内多次状态变化为一次提交，降低 commit 次数（对掉电语义无变化，风险最低）。
+- **B（改体积）**：增量日志 + 周期压缩，仅当 W0 证明单次写入体积是主因且掉电复合态 CRC 覆盖完整时采用。
+
+两者都不可能直接“写放大 ↓80%”，验收按实际测量回填，不预设。
+
+### 1.6 full 预设体积口径（P4，O5）
+
+两条口径**二选一**，不能同时宣称：① `nexus_pet.bin ≤ 3,500,000 B`（相对 3,736,944 B 减 ≈237 KB）；② 槽余量 ≥20%（≤3,355,443 B，比①严，需减 ≥381 KB）。若 W5 还要引入 AEC 双工预算，必须先在 W0 的逐文件体积账里确认新增预算，再选口径。
 
 ## 2. 数据流与状态管理
 
@@ -256,7 +287,7 @@ CORE: 命令(CAS+requestId) ──► Outbox ──► MQTT ──► 设备
 | 语音 | 唤醒、PTT、连续对话、按键打断 | 已有；M2 声学打断未 | M2 barge-in（AEC）落地；窗口可配置 | P1 |
 | 消息 | 收件箱、优先级、DND、回执、离线队列 | 已有 | 读容量上限、去重环诊断；去 NVS 整份写放大 | P0 |
 | 成长 | 轻养成、每日任务、小游戏、收藏、回忆 | 已有（v5） | 事务边界显式；奖励/回执幂等审计 | P1 |
-| 伙伴 | 衣橱/摆件/主题/外观 CAS/换装 | 已有；负向回执未构造 | 全状态回执测试；离线草案（P2） | P1 |
+| 伙伴 | 衣橱/摆件/主题/外观 CAS/换装 | 已有；设备侧负向回执已产出（`companion_sync.c`），CORE 端分支/审计与端到端用例缺 | 全状态回执测试；离线草案（P2） | P1 |
 | 环境 | 温湿度、告警、趋势 | 已有（可选） | 遥测降采样；异常恢复自愈 | P2 |
 | 管理中心 | 设备总览、设置 CAS、OTA、凭据、审计 | 分散 | 设备总览聚合 + 信息架构收口 | P0 |
 | 管理中心 | 自动化/路由/模板/投递/消息/导出 | 已有 | 统一数据层；SSE 按域订阅 | P1 |
@@ -333,7 +364,7 @@ GPIO/ADC 采样 → 消抖(30ms) → 事件分类
 | 语音端到端首句延迟 | 待测 | P95 ≤ 1.2 s、打断 ≤ 300 ms | 串口打点 |
 | 播放欠载 | 长回答 24 次 | 0 次/10 分钟长回答 | `playback_underruns` |
 | NVS 写放大 | 整份快照每事件一写 | 差分写，写量 ↓ ≥ 80% | 计数器 + 逻辑分析 |
-| 镜像体积（full 预设） | 3,754,608 B（89.5% 槽上限） | ≤ 3,500,000 B 或槽余量 ≥ 20% | `build-evidence.json` |
+| 镜像体积（full 预设） | 3,736,944 B（89.1% 槽上限） | 二选一：≤ 3,500,000 B（减 ≥237 KB）与槽余量 ≥ 20%（≤3,355,443 B，减 ≥381 KB）不并称 | `firmware/build-matrix/full/build-evidence.json`（`artifacts[].bytes`） |
 
 **“99%”落点**：若以“关键路径中可优化的非必要等待/开销”计，目标为**消除 ≥ 99% 的可消除开销**（如首屏 JS 再降 ≥ 50%、帧失败 0、欠载 0、写放大 ≥ 80%）；对应“性能提升 99%”表述可在验收时换算为主指标（如首屏 TTI）的量化改善并注明口径，不混算不同指标。
 
@@ -379,13 +410,15 @@ GPIO/ADC 采样 → 消抖(30ms) → 事件分类
 
 | 波次 | 时间窗 | 工作项 | 验收 |
 | --- | --- | --- | --- |
-| W0 基线 | 1 周 | 建立可量化基线（帧耗时/堆栈/欠载/写放大/首屏 TTI/任务耗时），观测采集器版本化与校验通道 | 基线报告 + 同口径工具 |
-| W1 稳定与性能 | 2–3 周 | P3 消息差分写；P2 `ui_service` 拆分 `input_arbiter` + `ui_shell`；启动表依赖声明；内存低水位监控；TLS 分配失败重试 | 主机/目标测试 + 24 h 观测 |
+| W0 基线 | 1 周 | 建立可量化基线（帧耗时/堆栈/欠载/写放大/首屏 TTI/任务耗时）；观测采集器版本化与校验通道；**输出基线数值并写入本表 §7 对应行** | 基线报告 + 同口径工具；**未取得数值不得标“已达成”** |
+| W1 稳定与性能 | 2–3 周 | P3 消息写放大按 §1.5 先测后选（A/B）；P2 `ui_service` 拆分 `input_arbiter` + `ui_shell`；启动表依赖声明 + 主机拓扑校验（§1.3）；内存低水位监控；TLS 分配失败释放后重试一次 | 主机/目标测试 + 24 h 观测；拓扑环/前驱缺失用例 |
 | W2 交互 | 2 周 | 三键+摇杆实机接线验收；连发；快捷设置；降级表测试；C 短按会话/长按静音行为回归 | HIL 场景表逐项 |
-| W3 管理中心 | 2–3 周 | 设备总览聚合接口 + 信息架构收口；未知字段容忍 + `reasonCode` 日志；持续告警通知；SSE 按域订阅 | CORE 集成测试 + 浏览器回归 |
-| W4 宠物软件 | 2 周 | 全状态外观回执（rejected/expired/conflict/storage_error/unconfirmed）测试；离线草案；批量换装；成长事务显式边界 | 真实 C→MQTT→PG→HTTP 用例 |
-| W5 语音/体验 | 3 周 | 连续对话窗口配置化；按键打断回归；M2 声学打断（AEC 接双工诊断）；镜像瘦身 | 实机语音场景 + 欠载 0 |
+| W3 管理中心 | 2–3 周 | 设备总览聚合接口 + 信息架构收口；**CORE 摄入层未知字段容忍 + `reasonCode` 全链日志（§1.4）**；持续告警通知；SSE 按域订阅；前端新错误码中文文案 | CORE 集成测试 + 浏览器回归 + 未知字段样本入库证据 |
+| W4 宠物软件 | 2 周 | 外观回执**补 CORE 端状态→审计/原因码/前端分支**与逐状态端到端用例（rejected/expired/conflict/storage_error/unconfirmed；设备侧已产出）；离线草案；批量换装；成长事务显式边界 | 真实 C→MQTT→PG→HTTP 用例 |
+| W5 语音/体验 | 3 周 | 连续对话窗口配置化；按键打断回归；M2 声学打断（AEC 接双工诊断）；镜像瘦身（按 W0 体积账 + §1.6 口径二选一） | 实机语音场景 + 欠载 0 |
 | W6 闭环 | 持续 | 跨端奖励二期（身份/来源/去重/迁移）；资源/多语言；观测报告自动化 | 台账与 CI |
+
+**波次依赖**：W0 → 全部；W1 的 `ui_shell` → W2；W1 启动表 → W5 瘦身；W3 CORE 容忍 → W4 回执/批量；W0 体积账 → W5 瘦身。跨仓变更按“CORE 兼容 → 04 启用 → CORE 收口”三段式，在 `docs/18` 对应条目记配套提交对。
 
 ## 9. 迁移风险与回滚
 
@@ -407,5 +440,17 @@ GPIO/ADC 采样 → 消抖(30ms) → 事件分类
 - 主机测试沿用 `tools/ci/test_host.sh`/`test_ui_host.sh`/`test_config_host.sh` 与 CORE `python3 tools/run_local.py build`；浏览器用现有 20+ UI 脚本。
 - 每项按 [18](18-requirements-and-progress.md) 记账：实现、契约、说明、本地测试、远程 CI、真实部署、实机验收分别记录，不互相替代。
 - 当前不烧录、不迁移真实库、不发送真实消息；W0 基线采集如需实机或生产只读访问，另行授权执行。
+
+## 11. P0 优化点量化分析（2026-12-26）
+
+| 优先级 | 编号 | 优化点 | 原因（证据） | 影响范围 | 潜在风险 | 落地位置 |
+| --- | --- | --- | --- | --- | --- | --- |
+| P0 | O1 | CORE 摄入未知字段容忍与 `reasonCode` 落点在摄入层 | `MqttTransport:93` 只记异常类名；`ManagementCodec.parse/payload` 维持字段白名单；R4 的机制仍在，只改遥测 schema 不能根治 | CORE 摄入（`MqttTransport`、`ManagementCodec`）、配置/OTA/伙伴入站、前端错误码文案 | 放宽后坏样本入库、白名单与校验脱钩；需“留存或显式忽略”的可查证据 | §1.4、§3.1、W3 |
+| P0 | O2 | 声明式启动表 + 主机拓扑校验（含环检测/前驱校验） | `app.c:448-620` 线性 `#if` 无反向依赖禁止；`s_handlers[event.id][i]` 索引无上限外保护；ACC-05 根因 | `app.c` 启动序、所有 `svc_*`/`app_*` 启动入口、六预设构建 | 环/漏声明→启动顺序回退；`#if CONFIG_*` 预设拓扑不一致需矩阵测试 | §1.3、W1 |
+| P0 | O3 | 写放大“先测后选”，不预设“差分写” | `message_store.c` 双代快照整份写 + 每次 remove；`commit_locked` 整表 `memcmp` 先判变更；改体积≠改次数 | `message_service.c`、`message_store.c`、`message_store_codec.c`、NVS `msg_inbox` | 增量日志与双代快照混用产生半新半旧；必须先有 W0 计数 | §1.5、W1 |
+| P0 | O4 | W0 基线工具与数值回填作为 W1–W5 的前置闸门 | 指标表已给口径但未落到 `tools/ci/*`、`build_matrix.py`、CORE `run_local.py`、Playwright 现有脚本 | W0 产物、§7 选填/回填、每波验收 | 用不同工具读数做前后对比→指标失效；只写“待测”不得签收 | §7.1、§8、§10 |
+| P0 | O5 | full 预设体积口径二选一 | 本地证据 `nexus_pet.bin` = 3,736,944 B；`≤3,500,000 B` 与 `槽余量≥20%`（≤3,355,443 B）不是同一标准 | 分区槽、`full.defaults`、W5 瘦身预算 | 两条标准并称→W5 预算自相矛盾；AEC 新增预算未先算 | §1.6、§7.1、W5 |
+
+**修订对照（与原版差异）**：新增 §1.3–§1.6、§11；修正 R4 落点、R6 设备侧现状、P4 体积数值、壳层组件数、W0–W6 工作项与 W4 回执表述；§7.1 镜像行改为二选一；§8 增补波次依赖与跨仓三段式。目标、范围、三端边界、设备权威归属、统一命令信封、量化口径与回滚原则保持不变。本版仅改 `docs/32-architecture-refactoring-plan.md`，未改代码、契约或 schema。
 
 [wbs-reply-done]: #

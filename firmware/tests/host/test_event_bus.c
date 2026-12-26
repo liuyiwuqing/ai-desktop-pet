@@ -90,6 +90,7 @@ int main(void)
     assert(publish(0,PET_EVENT_PRIORITY_NORMAL)==ESP_ERR_INVALID_STATE);
     assert(pet_event_bus_init()==ESP_OK&&pet_event_bus_init()==ESP_OK&&task_count==1);
     assert(pet_event_bus_subscribe(PET_EVT_BOOT,handle)==ESP_OK);
+    assert(pet_event_bus_subscribe(PET_EVT_BOOT,handle)==ESP_OK); /* 幂等，不占额外槽位 */
     assert(pet_event_bus_publish(NULL)==ESP_ERR_INVALID_ARG);
     assert(publish(1,PET_EVENT_PRIORITY_LOW)==ESP_OK);
     assert(publish(2,PET_EVENT_PRIORITY_NORMAL)==ESP_OK);

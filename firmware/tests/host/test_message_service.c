@@ -110,6 +110,8 @@ void *heap_caps_malloc(size_t n, unsigned caps)
     return malloc(n);
 }
 void heap_caps_free(void *p) { free(p); }
+size_t heap_caps_get_free_size(unsigned caps) { (void)caps; return 0; }
+size_t heap_caps_get_largest_free_block(unsigned caps) { (void)caps; return 0; }
 SemaphoreHandle_t xSemaphoreCreateMutex(void) { return calloc(1, 1); }
 int xSemaphoreTake(SemaphoreHandle_t p, uint32_t timeout)
 {

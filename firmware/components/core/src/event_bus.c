@@ -87,6 +87,10 @@ esp_err_t pet_event_bus_subscribe(pet_event_id_t id, pet_event_handler_t handler
     if (id < PET_EVT_BOOT || id >= PET_EVT_COUNT || handler == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
+    /* 重复订阅同一处理器幂等，避免 PUBLISH 时同一回调被多次触发。 */
+    for (uint8_t i = 0; i < s_handler_count[id]; ++i) {
+        if (s_handlers[id][i] == handler) return ESP_OK;
+    }
     if (s_handler_count[id] >= PET_EVENT_MAX_HANDLERS) {
         return ESP_ERR_NO_MEM;
     }
