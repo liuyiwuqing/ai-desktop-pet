@@ -1,4 +1,4 @@
-set(ui_sources "src/ui_service.c" "src/input_arbiter.c")
+set(ui_sources "src/ui_service.c" "src/input_arbiter.c" "src/ui_shell.c")
 if(CONFIG_PET_MODULE_UI_ENABLED)
     list(APPEND ui_sources "src/message_view.c" "src/ui_owner.c")
     if(CONFIG_PET_INPUT_TRIPLE)

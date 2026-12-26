@@ -2032,3 +2032,18 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 边界：启动表目前只做**依赖声明 + 拓扑校验 + `startup order:` 日志**，`app.c` 仍按线性 `#if` 顺序执行（未切换为按表执行）；`ui_ai`/`control`/`servo` 为依赖声明项（app.c 中对应 `ui`/`EXT_DEVICE_CONTROL`/`EXT_SERVO` 代码块），尚无独立函数指针；未做 24 h 观测与实机启动验证；`build-matrix/<preset>/sdkconfig` 不存在时回退只覆盖显式开关（主机 CI 无 build-matrix 时 default 子集缺 Kconfig 默认 y 项，但拓扑校验仍通过）。
 
 推送：04 提交 `5175e97` 已推到 `origin/main`（`cea24878..5175e97`，`git ls-remote origin main` 与本地 HEAD 同为 `5175e97f51de1521…`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## ARCH-REFACTOR-01 · W1 `ui_service` 拆分 `ui_shell`（2026-12-26，本地验证）
+
+按 `32-architecture-refactoring-plan.md` §1.2/§6 把设置调整的纯逻辑从 `ui_service.c` 外提到不依赖 LVGL 的 `ui_shell`：
+
+- 新增 `firmware/components/ui_lvgl/src/ui_shell.h` / `ui_shell.c`：
+  - `pet_ui_shell_adjust_setting(const pet_config_t *config, int action)` → `pet_ui_setting_adjust_t { bool handled; pet_config_t next; int value; }`；步长与旧 `adjust_setting` 完全一致：音量/亮度/提示音 ±5、亮度下限 10；待机亮度 +5、下限 1；息屏 `{0,30,60,300,600}` 循环（未知值按 0 再推进到 30）。
+  - `pet_ui_shell_setting_text(adjust, action, out, capacity)` 生成 `"音量 N"/"亮度 N"/"提示音 N"/"待机亮度 N"/"息屏 N 秒"/"息屏 关闭"`，未知动作返回 false 并置空串；上限 `PET_UI_TEXT_MAX=48`。
+  - `pet_ui_shell_screen_step_count()` / `pet_ui_shell_screen_step_at(index)` 暴露息屏步进表。
+  - 头文件同时包含 `pet/config_generated.h` 与 `menu_def.h`，供 `PET_MENU_*` 动作常量使用。
+- `firmware/components/ui_lvgl/src/ui_service.c`：`adjust_setting` 删去本地 `clamp_step`，改为调用 `pet_ui_shell_adjust_setting`；保存中仍先提示「正在保存设置」；`!adjust.handled` 返回 false；更新 `ui->settings.config` 后 `pet_config_submit`，文本由 `pet_ui_shell_setting_text` 生成后 `feedback`。
+- `firmware/components/ui_lvgl/CMakeLists.txt`：`ui_sources` 登记 `src/ui_shell.c`。
+- 测试：新增 `firmware/tests/host/test_ui_shell.c`（6 组断言：`test_volume_bounds`、`test_brightness_floor`、`test_sfx_and_idle_brightness`、`test_screen_timeout_cycle`、`test_text_and_unknown`、`test_quick_setting_reach`），其中 `test_quick_setting_reach` 固定了 §7.4 的快捷设置步进语义（静音 ≤1 步、亮度/息屏 ≤2 步；`SETTINGS` 菜单项顺序由 `menu_def` 测试固定）。`tools/ci/test_host.sh` 新增 `test_ui_shell` 段编译运行。
+- 验证：`bash tools/ci/test_host.sh` exit=0（输出 `ui shell: setting step/clamp/cycle/text and quick-setting reach passed`，六预设 `startup table [...]` 与 `write-amplification`/`write-coalesce` 同时通过）；目标构建 `idf.py -C firmware -B build-w1-full … build` exit=0（`ui_shell.c.obj`/`ui_service.c.obj` 编译无 warning），`build-w1-default`、`build-w1-off` 亦 exit=0（构建目录均为忽略目录）。
+- 边界：仅外提「设置调整计算 + 反馈文本」纯逻辑；渲染、场景切换、`pet_config_submit` 调用与保存中门控仍在 `ui_service.c`；未做 §7.4 的菜单直达/连发与降级表（留给 W2）；未改动 `input_arbiter`；未做实机验证；**未提交/未推送**（本次连同台账一并提交后核对远程）。

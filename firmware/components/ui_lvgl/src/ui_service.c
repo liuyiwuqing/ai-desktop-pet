@@ -18,6 +18,7 @@
 #include "svc_config/api.h"
 #include "message_view.h"
 #include "ui_owner.h"
+#include "ui_shell.h"
 #include "svc_focus/api.h"
 #include "esp_app_desc.h"
 #if CONFIG_PET_INPUT_TRIPLE
@@ -493,56 +494,19 @@ static bool control_modal(ui_context_t *ui,bool pressed,const pet_message_view_t
 }
 #endif
 #if CONFIG_PET_MODULE_GROWTH_ENABLED || PET_UI_AI
-static uint8_t clamp_step(int value, int delta, int min)
-{
-    value += delta;
-    return (uint8_t)(value < min ? min : value > 100 ? 100 : value);
-}
-
-/* 设置分类的数值调整项：本地立即生效并异步保存；返回 true 表示动作已消费。 */
+/* 设置分类的数值调整项：计算交给 ui_shell（纯逻辑，可主机测试），这里只做
+ * 本地立即生效、异步保存与反馈；返回 true 表示动作已消费。 */
 static bool adjust_setting(ui_context_t *ui, int action)
 {
     if (ui->settings_token) { feedback(ui, "正在保存设置", false); return true; }
-    pet_config_t candidate = ui->settings.config;
-    int value = 0;
-    const char *fmt = NULL;
-    switch (action) {
-    case PET_MENU_VOLUME_UP:
-    case PET_MENU_VOLUME_DOWN:
-        candidate.volume = clamp_step(candidate.volume, action == PET_MENU_VOLUME_UP ? 5 : -5, 0);
-        value = candidate.volume; fmt = "音量 %u"; break;
-    case PET_MENU_BRIGHTNESS_UP:
-    case PET_MENU_BRIGHTNESS_DOWN:
-        /* 亮度 0 会被 refresh 视为显示故障，下限保留 10。 */
-        candidate.brightness = clamp_step(candidate.brightness,
-            action == PET_MENU_BRIGHTNESS_UP ? 5 : -5, 10);
-        value = candidate.brightness; fmt = "亮度 %u"; break;
-    case PET_MENU_SFX_UP:
-    case PET_MENU_SFX_DOWN:
-        candidate.sfx_volume = clamp_step(candidate.sfx_volume,
-            action == PET_MENU_SFX_UP ? 5 : -5, 0);
-        value = candidate.sfx_volume; fmt = "提示音 %u"; break;
-    case PET_MENU_IDLE_BRIGHTNESS:
-        candidate.screen.idle_brightness = clamp_step(candidate.screen.idle_brightness, 5, 1);
-        value = candidate.screen.idle_brightness; fmt = "待机亮度 %u"; break;
-    case PET_MENU_SCREEN_TIMEOUT: {
-        static const uint16_t steps[] = {0, 30, 60, 300, 600};
-        const unsigned count = sizeof(steps) / sizeof(steps[0]);
-        unsigned index = 0;
-        for (unsigned i = 0; i < count; ++i)
-            if (steps[i] == candidate.screen.timeout_s) index = i;
-        candidate.screen.timeout_s = steps[(index + 1) % count];
-        value = candidate.screen.timeout_s;
-        fmt = value ? "息屏 %u 秒" : "息屏 关闭";
-        break;
-    }
-    default:
-        return false;
-    }
+    const pet_ui_setting_adjust_t adjust =
+        pet_ui_shell_adjust_setting(&ui->settings.config, action);
+    if (!adjust.handled) return false;
+    pet_config_t candidate = adjust.next;
     ui->settings.config = candidate; /* 保存失败也保留本次开机的用户调整。 */
     (void)pet_config_submit(&candidate, ui->settings.revision, &ui->settings_token);
-    snprintf(ui->text, sizeof(ui->text), fmt, (unsigned)value);
-    feedback(ui, ui->text, false);
+    if (pet_ui_shell_setting_text(&adjust, action, ui->text, sizeof(ui->text)))
+        feedback(ui, ui->text, false);
     return true;
 }
 
