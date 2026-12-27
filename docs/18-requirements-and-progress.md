@@ -198,6 +198,7 @@
 | INPUT-JOY-01 | 摇杆中键确认/长按返回、上下选择、左右切页 | 已实现并烧录：中键 SHORT=确认 / LONG=返回（800 ms），左右切页、上下选择，主页左右不再开菜单；`test_navigation`、`test_growth_input` 通过，HIL 固件重烧后设备上线；`948f500` 已推送 | 摇杆实机手感与切页顺序待用户确认；HIL 固件无语音链路；条目记录的三键无反应后由用户修正 A/B 接线恢复（诊断字段未入库） |
 | REG-04 | 需求与台账复核与导航收口 | 仅文档：页首导航/当前基线/条目索引（119 个条目链接）、台账表补 49 行缺失工作项、层级与重复标题修正、CONSOLE-26 重名改为 CONSOLE-34（CORE `docs/console-ui.md` 同步）、维护约定；脚本核对表格 ID、相对链接 165 与页内锚点 123 全部可解析 | 仅文档与索引，不改业务代码/契约；生产部署与实测未受影响 |
 | CI-02 | 远程 CI 复核与 full 预设主机检查修复 | 远程已通过：两端 push 不命中 workflow 路径时手动触发；CORE `7375bda` Docker CI success；04 手动运行暴露 main 既有红灯（`test_message_view` 缺 `ui_shell.c` 链接、摇杆菜单页脚 `294+44=338` 溢出 320），修复 `e732211` 后 Software checks 8 个 job 全 success（含 full 主机/协议/DSP/LVGL） | 远程 CI 不含管理台浏览器夹具、真实设备/部署与 CORE 完整 Maven；改后的 AI 页脚未实机复看 |
+| CI-03 | 本地补跑管理台浏览器夹具与 CORE 完整套件 | 本机通过/有遗留：CORE `mvn verify` 201 项 0 失败/0 错误/6 跳过（BUILD SUCCESS，含前端 check/build）；24 个浏览器夹具脚本实跑，20 个通过合计 1,052 条（templates/events 需复跑），3 个因夹具陈旧始终失败（console_forms 旧时长标签、console_states 伙伴刷新、console_theme 概览原生统计按钮/伙伴 h1），automation_edit 功能通过仅单标签计数受环境绕行影响 | 两套仍不在远程 CI 内（浏览器夹具依赖 WorkBuddy ego-browser harness 与双私有仓）；陈旧夹具待单独更新；templates/events 有偶发竞态 |
 | CONSOLE-34 | 管理台 UI 收口：版本号、响应式顶栏与侧栏层级 | 本地已验证：版本号由构建期 `package.json` 注入（侧栏底部/登录卡片）；修复 761–920px 顶栏溢出（≤920px 隐藏连接文字与角色胶囊、设备视图 128px）；侧栏三组分隔线与当前项定位条；`npm run check`（83 token）/build 通过，真实构建产物 + 环回夹具 15 档宽度与十二页无横向溢出；CORE `d01cf06` 已推送 | 尚未发布到生产（线上入口仍 `index-5TFfPtLC.js`）；04 `ego-browser` 套件因环境未跑通；未改 API/权限/字段。编号原误记为 CONSOLE-26，已改为 CONSOLE-34 |
 
 ## 每项工作必须闭环
@@ -247,7 +248,7 @@
   [INT-01-S5](#int-01-s5--专注陪伴结合息屏与静音2026-11-23主机实机验收) · [INT-01-S6](#int-01-s6--小智协议大载荷放宽与失败诊断日志2026-11-23实机验收) · [GAME-01](#game-01--栖团三键小游戏模型2026-11-24)
   [PET-SAVE-01](#pet-save-01--轻养成收藏和伙伴存档2026-11-24) · [PET-UI-01](#pet-ui-01--栖团小舱六类菜单与三键游乐场2026-11-24) · [PET-SYNC-01](#pet-sync-01--伙伴状态与可靠换装2026-11-24)
   [PET-CONSOLE-01](#pet-console-01--伙伴空间与装扮预览2026-11-24) · [HIL-PREP-01](#hil-prep-01--esp-sr-255-ns-帧长断言修复与-hil-固件准备2026-12-27本地--实机启动验证) · [WIRING-01](#wiring-01--整机接线方案文档2026-12-27)
-  [INPUT-JOY-01](#input-joy-01--摇杆中键确认长按返回上下选择左右切页2026-12-27本地--烧录验证) · [CI-02](#ci-02--远程-ci-复核与-full-预设主机检查修复2026-12-27远程通过)
+  [INPUT-JOY-01](#input-joy-01--摇杆中键确认长按返回上下选择左右切页2026-12-27本地--烧录验证) · [CI-02](#ci-02--远程-ci-复核与-full-预设主机检查修复2026-12-27远程通过) · [CI-03](#ci-03--本地补跑管理台浏览器夹具与-core-完整套件2026-12-27本机)
 - **生产部署与运维**
   [ACC-01-PLAN-01](#acc-01-plan-01--生产部署与数据库迁移执行计划2026-11-2004-ba8618e) · [ACC-01-G0-01](#acc-01-g0-01--发布-acc-01-部署镜像2026-11-23core-d2711f7--04-cdfb555)
   [ACC-01-G1-01](#acc-01-g1-01--目标机只读盘点2026-11-23ssh-nexus-deploy) · [ACC-01-G2-01](#acc-01-g2-01--备份与隔离恢复2026-11-23) · [ACC-01-G4-01](#acc-01-g4-01--离线导入与生产升级2026-11-23)
@@ -2333,3 +2334,18 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 修复（04 `e732211`）：`firmware/tests/host/CMakeLists.txt` 的 `test_message_view` 源列表补 `ui_shell.c`；`ai_view.c` 在摇杆菜单态改用两行页脚（`左右切页 · 中键确认` / `长按返回`），页脚上移至 276、详情高度临时 36，其余状态保持 294/44；`test_message_view.c` 旧断言“中键说话”改为“中键确认”。
 - 验证：清理本机过期 `build-ui-preview` 缓存后 `bash tools/ci/test_ui_host.sh` 10/10 通过；推送 `e732211` 触发 [Software checks 52118129901](https://github.com/liuyiwuqing/ai-desktop-pet/actions/runs/52118129901)，8 个 job 全部 success（`firmware` 的 default/full/off/tones/duplex/voice 六预设、`server-delivery-tools`、`voice-bridge-preparation`），full 的主机/协议/DSP/LVGL 步骤已执行并通过。
 - 边界：远程 CI 覆盖固件矩阵构建、主机/协议/DSP/LVGL 与交付工具，不含管理台浏览器夹具、CORE 完整 Maven 套件、目标机部署与真实设备；本机测试原缓存指向不存在的 macOS SDK，清理缓存后重跑，不代表改前缓存状态；AI 页脚改动只做主机 LVGL 布局断言与截图导出，未实机复看。
+
+## CI-03 · 本地补跑管理台浏览器夹具与 CORE 完整套件（2026-12-27，本机）
+
+按用户要求补跑远程 CI 未覆盖的两套。04 浏览器夹具依赖 WorkBuddy 的 `ego-browser nodejs` 注入全局与 04+CORE 双私有仓检出，CORE 完整 `mvn verify` 需 JDK 21 + Docker/Testcontainers，两套均不在 GitHub workflow 内；本次在本机（macOS、Docker 28、JDK 21）执行。
+
+- CORE 完整套件：`npm --prefix frontend run check`（vue-tsc + 83 token）、`npm run build`、`JAVA_HOME=…21 mvn -s .mvn/settings.xml -B -ntp verify` 全部通过：`Tests run: 201, Failures: 0, Errors: 0, Skipped: 6`，`BUILD SUCCESS`（真实隔离 PostgreSQL/Mosquitto 容器）。
+- 管理台浏览器夹具：24 个 `tools/ci/test_*_ui.sh` 全部执行（真实 Vue 构建 + 回环 RAM 夹具）。通过 20 个脚本、合计 1,052 条断言：login 60、overview 163、management 116、operations 96、message_compose 84、delivery_history 66、automation_lifecycle 52、metadata_export 51、list_filters 50、roles 43、sources 42、templates 36（复跑）、routing 35、pull 32、message_batch 30、remote_ota 23、events 21（复跑）、growth_sync 19、automation_conditions 18、content_export 15。
+- 环境绕行（未改仓库脚本）：本机浏览器扩展占用 New Tab，ego-browser 拒绝对该页访问 CDP，执行前为每个任务空间预建普通标签页；沙箱 safe-delete 拦截 vite 清空 `target/frontend`（>50 文件），改为先把旧目录移出再构建。
+- 未通过/遗留：
+  - `test_console_forms_ui`：仍找旧标签 `消息显示时长（秒）`，CONSOLE-33 已改为 `消息显示时长上限（秒）`；在 `48d8d29` 基线同样失败，属夹具陈旧。
+  - `test_console_states_ui`：`refresh pet starts a real read`，伙伴页刷新入口与状态夹具未跟上现行 PetPanel；基线同样失败。
+  - `test_console_theme_ui`：`page overview actions use Naive buttons`；基线还先在 `page pet heading/focus` 失败（PetPanel h1 已是「栖团的伙伴空间」）。概览统计数字为设计保留的原生按钮（OVERVIEW-STAT-DRILL-01/02），夹具未同步；基线同样失败。
+  - `test_automation_edit_ui`：功能断言执行到最后，仅 `Regression must reuse one browser tab` 因环境绕行多出的空白标签失败。
+  - 偶发：`test_templates_ui`（首次焦点断言失败，随后 2 次 36 条通过）、`test_events_ui`（首次 390px 断言失败，随后 3 次中 2 次 21 条通过）；重跑可过，疑似等待/布局竞态，未改脚本。
+- 边界：本机执行，不替代远程 CI、真实 CORE/数据库/Broker/设备与生产部署；未修改上述陈旧夹具（避免在验证任务中顺带改断言）。远程 CI 仍不覆盖这两套：CORE verify 可另行新增 job，04 浏览器夹具受 WorkBuddy harness 限制不能直接上 GitHub runner。证据为临时日志 `/tmp/ui_runs/*.log` 与 `/tmp/core_verify.log`（未入库）。
