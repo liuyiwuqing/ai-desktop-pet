@@ -1,6 +1,18 @@
 # 18 · 当前需求、任务台账与交付约定
 
-更新：2026-11-18。本页是后续工作的状态入口；各模块设计仍在 01–06，产品验收标准仍在 [07](07-roadmap-acceptance.md)。历史交付记录 09–17 保留当时证据，不覆盖本页的当前判断。
+更新：2026-12-27。本页是后续工作的状态入口；各模块设计仍在 01–06，产品验收标准仍在 [07](07-roadmap-acceptance.md)。历史交付记录 09–17 保留当时证据，不覆盖本页的当前判断。
+
+**怎么读本页**
+
+1. [需求与范围](#需求与范围)：首版范围与明确不做项。
+2. [当前任务台账](#当前任务台账)：**当前状态以这张表为准**，每行一项工作（状态与证据边界 + 后续动作或证据位置）。
+3. [条目索引](#条目索引)：按编号直达文末逐项条目；也可页内搜索编号（如 `CONSOLE-34`）。
+4. [每项工作必须闭环](#每项工作必须闭环)：交付约定，末尾附本页维护约定。
+5. [交付记录](#交付记录)：2026-11-13 至 2026-11-20 按时间顺序的流水；此后的工作项以编号条目记录，最新条目追加在文末。
+
+**当前版本与线上基线（2026-12-27）**：04 `0.4.0-dev`、CORE `0.1.0-SNAPSHOT`，均为开发版本。目标机 `nexus-production` 已升级到 CORE `48d8d29`（本地 tag `acc06-48d8d29`，Flyway 最高 V29；2026-12-27 healthy、`RestartCount=0`、`dodo-1` 在线、在网遥测恢复入库，见 CORE-DEPLOY-06）；本轮管理台 UI 收口 `d01cf06`（CONSOLE-34）**尚未发布到生产**，线上前端入口仍为 `index-5TFfPtLC.js`。生产消息、浏览器角色页、24 小时观测结论与整机验收仍以对应条目为准。误回退的 22 文件已恢复、覆盖来源未查明，见 [17](17-voice-bridge-regression.md)，不把恢复成功写成原因调查完成。
+
+> 读法约定：条目中的“本地验证 / 未实机 / 未部署”只描述当时证据边界，不代表当前状态；与台账表冲突时以台账表为准。除标明外，条目记录的是一次交付当时的事实，后续进展由台账表或更新条目承接。
 
 ## 需求与范围
 
@@ -21,7 +33,7 @@
 
 ## 当前任务台账
 
-“软件已验证”只代表所列本地边界，不代表真实部署或整机验收；提交/推送以对应仓库 Git 历史与远程分支为准。
+“软件已验证”只代表所列本地边界，不代表真实部署或整机验收；提交/推送以对应仓库 Git 历史与远程分支为准。各工作项按工作发生的先后追加在表尾；“状态与证据”写结论与边界，“后续动作”写剩余验收或证据位置，其中“见文末 / 见末尾”指本页下方的对应编号条目与交付记录里的推送、CI 结果。生产部署与线上验收另见 [29](29-acc01-production-deployment-plan.md)。
 
 | 编号 | 工作项 | 状态与证据 | 后续动作 |
 | --- | --- | --- | --- |
@@ -134,10 +146,58 @@
 | OVERVIEW-STAT-DRILL-01 | 概览在线/离线计数直达设备筛选 | 软件本地已验证：顶部「设备在线/设备离线」数字改为按钮，复用设备页 `state=online/offline` 筛选，与告警钻取同样清掉单设备选择与顶栏搜索；数字排版不变，只有悬停/聚焦显示下划线，读屏名称带筛选说明；CORE check/build、04 概览浏览器 149 项（新增 8 项）通过；见文末 | 计数仍按整张设备表统计；不新增接口或筛选维度；未连真实 CORE/PostgreSQL/Broker/设备；推送与 CI 见文末 |
 | OVERVIEW-STAT-DRILL-02 | 概览停用计数直达已停用筛选 | 软件本地已验证：设备总数说明行里的「停用 N 台」改为按钮，钻取设备页 `state=disabled`，与在线/离线计数共用同一套复位和数字样式；停用只按 `!enabled`，不混入启用但离线设备；CORE check/build、04 概览浏览器 157 项通过；见文末 | 计数仍按整张设备表统计；未连真实 CORE/PostgreSQL/Broker/设备；推送与 CI 见文末 |
 | DEVICE-DISCONNECT-EXPORT-01 | 最近断线导出 CSV | 软件本地已验证：「最近断线」底部新增导出按钮，点击按同一只读接口重取 `limit=100`（列表仍 20 条），浏览器生成含记录时间/断线时刻/原因码/原因名称的 CSV（UTF-8 BOM + CRLF）；读取失败或保留期内无记录时保留列表并提示，不下载空文件；CORE check/build、04 管理台浏览器 102 项（新增 4 项）通过；见文末 | 导出上限 100 条，仍是读时快照；原因名称由管理台映射，未知码写数字；未连真实 CORE/PostgreSQL/Broker/设备；推送与 CI 见文末 |
-| ACC-01 | 真实云端与常在线部署 | 用户已提供 Debian/1Panel 部署信息与域名；新版镜像交付见 CONSOLE-12-C；2026-11-20 制定[执行计划](29-acc01-production-deployment-plan.md)，2026-11-23 执行 G0–G4；G1 只读盘点确认现有 `nexus-production`（CORE `230c809`、PostgreSQL 17、Mosquitto 2.0.22），数据库 V23；G2 备份（94,826 B）与隔离恢复（6/146 行一致）通过；G4 因 GHCR 拉取缓慢改为本地导出 tar→SCP→`docker load`→本地 tag `acc01-d2711f7`，8 层 diffID 与 `revision=d2711f7` 一致，编排改用本地 tag + `pull_policy: never` 并补 `console-sessions` 卷；CORE 已升级并 healthy，Flyway V24–V28 全部成功（最高 V28），`deliveries` 6 行、`device_telemetry_samples` 147 行（第 147 条为 CORE 启动补入库的 11-18 保留遥测，设备已离线，非升级窗口实时样本），API 401、MQTT 重连；G6 运行时检查：status 双 ready、SSE 200/ready/heartbeat、HTTPS 200/HSTS、MQTT TLS 至 2029、会话重启持久性通过、管理员令牌文件模式可用；未发送真实消息、24h 观测进行中、未实机联调 | [ACC-01 执行记录](29-acc01-production-deployment-plan.md)、[1Panel 部署](27-1panel-quickstart.md)、[部署预检](../deployment/server-release.md)、[云端步骤](12-cloud-interop.md) |
-| ACC-02 | 实机及稳定性 | HW-04 完成基础烧录与显示/BOOT 菜单/提示音/语音录入回放；尚无联网语音与长期稳定性结论 | P1–P7 完整场景、NVS 掉电、真实 OTA/回滚、24h/7d 仍待验收，见 [07](07-roadmap-acceptance.md) |
-
-04 当前版本 `0.4.0-dev`、CORE `0.1.0-SNAPSHOT`，均为开发版本；目标机 `nexus-production` 已于 2026-11-23 离线升级到 CORE `d2711f7`（本地 tag `acc01-d2711f7`，Flyway V28），生产消息、浏览器登录/权限页、24 小时观测与实机联调仍无结论。误回退的 22 文件已恢复；覆盖来源未查明，见 [17](17-voice-bridge-regression.md)，不把恢复成功写成原因调查完成。
+| ACC-01 | 真实云端与常在线部署 | 用户已提供 Debian/1Panel 部署信息与域名；新版镜像交付见 CONSOLE-12-C；2026-11-20 制定[执行计划](29-acc01-production-deployment-plan.md)，2026-11-23 执行 G0–G4；G1 只读盘点确认现有 `nexus-production`（CORE `230c809`、PostgreSQL 17、Mosquitto 2.0.22），数据库 V23；G2 备份（94,826 B）与隔离恢复（6/146 行一致）通过；G4 因 GHCR 拉取缓慢改为本地导出 tar→SCP→`docker load`→本地 tag `acc01-d2711f7`，8 层 diffID 与 `revision=d2711f7` 一致，编排改用本地 tag + `pull_policy: never` 并补 `console-sessions` 卷；CORE 已升级并 healthy，Flyway V24–V28 全部成功（最高 V28），`deliveries` 6 行、`device_telemetry_samples` 147 行（第 147 条为 CORE 启动补入库的 11-18 保留遥测，设备已离线，非升级窗口实时样本），API 401、MQTT 重连；G6 运行时检查：status 双 ready、SSE 200/ready/heartbeat、HTTPS 200/HSTS、MQTT TLS 至 2029、会话重启持久性通过、管理员令牌文件模式可用；未发送真实消息、未实机联调。后续生产升级与 24h 观测见 ACC-01-*、OBSERVE-*、CONSOLE-DEPLOY-01、CORE-DEPLOY-06 条目 | [ACC-01 执行记录](29-acc01-production-deployment-plan.md)、[1Panel 部署](27-1panel-quickstart.md)、[部署预检](../deployment/server-release.md)、[云端步骤](12-cloud-interop.md) |
+| ACC-02 | 实机及稳定性 | HW-04 完成基础烧录与显示/BOOT 菜单/提示音/语音录入回放；HW-07 真实语音连接、HW-10 唤醒、HW-14 抖动缓冲、INT-01-S4/S5、ACC-05-01 烧录与 APPEAR-E2E-01 换装已有实机记录（多为局部短测）；联网长稳、NVS 掉电、真实 OTA/回滚仍无结论 | P1–P7 完整场景、NVS 掉电、真实 OTA/回滚、24h/7d 仍待验收；2026-12-27 HIL 三键/摇杆逐项验收见 HIL-PREP-01、INPUT-JOY-01；见 [07](07-roadmap-acceptance.md) |
+| DEVICE-QUEUE-DRILL-01 | 设备卡片待接收钻取 | 软件本地已验证：卡片「待接收 N 条」改为钻取入口，投递页新增「待接收（pending+sent）」`waiting` 筛选，卡片计数与列表同口径；`DeviceDeliveryQueueFlowTest`、管理台/发送/筛选浏览器回归通过；CORE `118e9e1` / 04 `370079f` 已推送并核对远端 | 卡片计数与钻取列表分两次读取，并发接收/失败后可能不同；未连真实 Broker/设备与生产库 |
+| DEVICE-FIRMWARE-02 | 健康 OTA 回读即时更新固件版本 | 软件本地已验证：`firmwareVersion` 取最近遥测与健康回读中较晚者，`rolled_back` 部署不回读，无证据为 `null`；前端未改、未新增索引或迁移；`DeviceListFlowTest` 与既有浏览器回归通过；CORE `71470ee` / 04 `764bdd0` 已推送并核对远端 | 仍属读时快照；未在真实 OTA/设备上验证与部署 |
+| DEVICE-QUEUE-CLEAR-01 | 单设备待发队列撤销 | 软件本地已验证：设备卡片新增「撤销待发…」预演/确认，只取消该设备尚未发送的 pending 行并写历史，已发送/attempted 保留原因；`DeviceDeliveryQueueFlowTest` 3 项、管理台 81 项通过；CORE `ac1dfd2` / 04 `07210ef` 已推送并核对远端 | 已交 Broker 或已展示的内容无法撤回；未在真实 Broker/设备验证 |
+| TEST-SEND-RECEIPT-01 | 测试发送后的逐设备投递状态 | 软件本地已验证：测试发送后按设备展示 queued→sent→received→displayed→read 只读状态与计数；`MessageDeliveryBatchFlowTest` 5 项、消息发送/管理台浏览器回归通过；CORE `44ab663` / 04 `e5d8bfa` 已推送并核对远端 | 读取时快照、不自动刷新（后续 RECEIPT-POLL-01 补未终态自动刷新）；未连真实设备与部署 |
+| TEMPLATE-DISPLAY-01 | 模板声音与展示时长 | 软件本地已验证：模板 `display.sound/durationMs` 贯通 CORE、契约、固件 codec 与页面（chime/alert、5000–30000 ms，越界 400）；旧固件会拒收带 `display` 的新投递；`MessageTemplateFlowTest` 3 项、设备主机 codec 通过；CORE `002e926` / 04 `91f43a5` 已推送并核对远端 | 使用非缺省声音/时长前必须先升级设备；真实喇叭音量/音色/时长效用未验收 |
+| DEVICE-TREND-01 | 设备卡片信号直达网络趋势 | 软件本地已验证：卡片 Wi-Fi 行 dBm 后新增「网络趋势」，一步展开设置面板并选中网络指标，默认 `bucket=5m`；未改接口/查询；管理台 93 项通过；CORE `cce6cdd` / 04 `71be268` 已推送并核对远端 | 历史为已上报遥测的读时聚合；未验证真实弱网趋势、长期保留或实机 |
+| RECEIPT-NAME-01 | 投递状态显示设备名称 | 软件本地已验证：`GET /messages/{id}/deliveries` 响应增 `deviceName`，回执视图以名称为主、ID 为次要等宽行，缺失回退 ID；`MessageDeliveryBatchFlowTest`、管理台 94 项通过；CORE `d8a7154` / 04 `d81f088` 已推送并核对远端 | 名称是读取时快照，重命名后刷新生效；未扩大投递页/CSV；未连真实设备 |
+| DELIVERY-NAME-01 | 投递列表显示设备名称 | 软件本地已验证：`GET /deliveries` 列表项增 `deviceName`，页面名称主文本、ID 次要；导出 CSV 列与筛选/取消/重试不变；`ConsoleListFilterFlowTest`、概览 141 项通过；CORE `27f25fb` / 04 `1b064a1` 已推送并核对远端 | 导出未纳入名称；未连真实 CORE/Broker/设备 |
+| DEVICE-DISCONNECTS-01 | 设备卡片 24 小时断线次数 | 软件本地已验证：`GET /devices` 增只读 `wifiDisconnects24h`（窗口由数据库 `now()` 计算），卡片计数 >0 才显示；`DeviceListFlowTest` 11 项、管理台 95 项通过；CORE `8b1b7ec` / 04 `5a21816` 已推送并核对远端 | 只代表已落库样本，不构成断线率告警；未验证真实弱网/长期保留 |
+| DEVICE-DISCONNECT-ENTRY-01 | 设备卡片断线次数直达最近断线 | 软件本地已验证：断线次数改按钮，一步展开设置面板并展开「最近断线」；`focus` 由网络趋势泛化为两入口共用，不重挂、不丢草稿；管理台 98 项通过；CORE `99f5864` / 04 `51ce79e` 已推送并核对远端 | 仅浏览器夹具验证；未做真实设备断线或生产库保留期验证 |
+| RECEIPT-POLL-01 | 刚发送/刚重发的投递回执自动刷新 | 软件本地已验证：未终态回执每 3 s 静默重读、全部终态停止，页面隐藏暂停、连续 3 次失败停止；历史回执仍为读时快照；`test_message_compose_ui.sh` 84 项通过；CORE `d18f920` / 04 `698beb3` 已推送并核对远端 | 只覆盖刚发送/刚重发；未验证真实设备回执时延与长时间开页 |
+| AUDIT-RANGE-01 | 阈值变更审计按时间范围筛选 | 软件本地已验证：audit 接口增可选 `from`（与 `before`/`size` 可组合），页面增「全部/近 24 小时/7 天/30 天」；`ConsoleOverviewFlowTest` 12 项通过；CORE `2612cf0` / 04 `f2bfe0b` 已推送并核对远端 | 仅相对读取时刻的滚动窗口；不支持自定义起止/按操作者筛选；未验证生产大审计量 |
+| DISCONNECT-FILTER-01 | 断线历史按原因筛选 | 软件本地已验证：断线接口增 `reason`（0–65535，越界 400 `invalid_disconnect_reason`），列表与 CSV 共用；先识别事件再按原因过滤；`DeviceManagementFlowTest` 13 项通过；CORE `d2711f7` / 04 `042ed1f` 已推送并核对远端 | 选项只来自本次面板已见原因；不能按起止时间或组合原因筛选；未验证真实断线 |
+| ACC-01-PLAN-01 | 生产部署与数据库迁移执行计划 | 仅文档：新增 [29](29-acc01-production-deployment-plan.md)，按 G0–G6 门禁组织并含 24 小时观测模板；未连接服务器/未建库/未迁移/未发消息；04 `ba8618e` 已推送 | 本项只是计划，不是部署完成证据；执行见 ACC-01-G* 条目 |
+| ACC-01-G0-01 | 发布 ACC-01 部署镜像 | 已发布：CORE `d2711f7`（含 V27/V28）发布运行 45103288550 成功，双架构索引与 V1–V28 迁移文件核对一致；04 `cdfb555` 远程 CI 8 个 job success | 只发布并核对镜像；未连接目标机 |
+| ACC-01-G1-01 | 目标机只读盘点 | 已核对：现有 `nexus-production` 为 CORE `230c809` + PostgreSQL 17 + Mosquitto 2.0.22，数据库 V23，`pet.muyin.site` 返回 401、证书到 2027-02-13；决定 MQTT 统一走 `pet.muyin.site:8883` | 只读，未改 DNS/编排/数据库；私有目录与编排需 root 或 1Panel 终端 |
+| ACC-01-G2-01 | 备份与隔离恢复 | 已通过：`pg_dump` 94,826 B（SHA-256 `bb7070ca…`），隔离 PostgreSQL 17 `pg_restore` 退出 0，`deliveries` 6 行/`device_telemetry_samples` 146 行一致；临时容器与卷已删 | 备份位于服务器 `/home/nexus-deploy/nexus-backups/`，未入库 |
+| ACC-01-G4-01 | 离线导入与生产升级 | 已完成：本地导出 amd64 tar→SCP→`docker load`→tag `acc01-d2711f7`，编排仅改 CORE 四处，Flyway V24–V28 全部成功，CORE healthy；首次 compose 用过容器内路径，随后用宿主真实路径强制重建修正项目标签 | 未发送真实消息/未实机联调；后续升级见 CONSOLE-DEPLOY-01、CORE-DEPLOY-06 |
+| ACC-01-G6-01 | HTTPS/SSE/MQTT TLS 运行时检查 | 已通过：`/api/v1/status` 双 ready、HTTPS 200/HSTS、SSE 200 `text/event-stream` 含 ready/heartbeat、MQTT TLS 至 2029-02-17、会话重启持久、管理员文件令牌可用；同时启动 24h 观测与异机备份 | 未发送真实消息、未改 OpenResty；观测结论见 OBSERVE-REPORT-01 |
+| ACC-01-G6-02 | 管理员令牌受保护文件模式 | 已切换：`NEXUS_AUTH_TOKEN_FILE` 受保护文件（0700/0600，65534），保留令牌与审计归属；管理台「修改管理员令牌」可用，旧令牌立即失效；观测脚本改从 `tokens.json` 读取 | 令牌文件在宿主 `/etc/nexus/docker/core-auth`，未入仓；轮换需记入台账（见 OBSERVE-REPORT-01 边界） |
+| PLAN-INT-01 | 交互与功能拓展设计方案 | 仅文档：新增 [30](30-interaction-feature-expansion-plan.md)，覆盖设置项拓展、三键输入、表驱动菜单、语音会话、专注陪伴、游戏/伙伴六方向，并与当前源码/引脚现状核对一致 | 设计建议，不代表实现；按 INT-01-* 等切片落地并逐项记账 |
+| INT-01-S1 | 设置切片一：息屏超时/待机亮度/提示音量 | 仅主机测试：`settings_v1` 增可选 `screen.timeoutS/idleBrightness` 与 `sfxVolume`（旧档兼容、越界拒绝），schema/codegen/诊断与页面同步；`test_config_host.sh`/`test_host.sh` 通过 | 未接线、未烧录；实机观感与真实配置下发待验收 |
+| INT-01-S2 | 三物理按键输入层 | 仅主机测试、未接线：三键追踪器、`key_actions` 场景×按键映射表与 `PET_INPUT_TRIPLE` 构建变体；主机 C 测试、5 变体 `test_bsp_input`、LVGL 10 项通过 | 映射接入 `ui_service` 由 INT-01-S3 完成；实机三键接线与手感未验收 |
+| INT-01-S3 | 菜单表驱动重构 + 三键接入 ui_service | 仅主机测试：`menu_def` 表驱动六类菜单与 `key_scene`/`key_dispatch` 接入三键；`test_menu_def`、重写后的 `test_growth_input` 通过；远程 CI 曾因 `esp_app_format` 依赖失败并修正 | 睡眠场景专属动作、消息详情/清除、上一条、重播未接线；未接实物 |
+| INT-01-S4 | 语音 M1 会话保持（AI_CONVERSATION） | 主机+实机验收：会话窗口续轮、短噪声清零、超时/取消/静音/失败退出、轮次与时长上限；`PET_AI_CONVERSATION` 开关保留旧行为；用户实机确认连续对话正常 | 仍为半双工连续对话；长稳与声学打断另项验收 |
+| INT-01-S5 | 专注陪伴结合息屏与静音 | 主机+实机验收：专注期间息屏压暗、普通提示音抑制、critical 仍提醒、暂停/继续/取消反馈区分；不改 `svc_focus` 契约与结算；用户实机确认正常 | 不改专注结算与菜单结构；长稳未验收 |
+| INT-01-S6 | 小智协议大载荷放宽与失败诊断日志 | 实机验收：`PET_XZ_TEXT_BYTES` 1024→4096，`xiaozhi_wss.c` 增轮次失败/接收异常/MCP 请求/服务端失败诊断日志；实机天气与音乐多轮对话无“连接失败” | 超限仍整条拒绝；音乐结果与版权提示由服务端决定；远端 CI 见条目内补记 |
+| GAME-01 | 栖团三键小游戏模型 | 软件本地已验证：接星屑/信号接力/轨道对接三款纯 C 状态机（暂停冻结模拟时间、结果屏不重复计分、时间回绕有界），无存储/音频/成长副作用；ASan/UBSan 主机测试通过 | 仅模型，不是整机可玩；UI 与奖励接入见 PET-UI-01 |
+| PET-SAVE-01 | 轻养成、收藏和伙伴存档 | 软件本地已验证：v5 双槽存档兼容 v1–v4、六件穿戴/六件摆件/三主题门控、个人纪录与八条回忆、事务边界与外观 CAS、持久命令去重；主机测试与事务用例通过 | 实机掉电、7 天周期与恢复未验收 |
+| PET-UI-01 | 栖团小舱、六类菜单与三键游乐场 | 软件本地已验证：208×150 小舱、六类根菜单/四行子菜单、衣橱/摆件/主题预览、回忆/属性页、三游戏真实 LVGL 画面与三键操作、角色动作绑定；主机/LVGL/导出预览检查通过 | 实机画面与手感待验收；消息延后、游戏暂停恢复规则由主机测试覆盖 |
+| PET-SYNC-01 | 伙伴状态与可靠换装 | 软件+联调验证：设备伙伴状态、严格外观请求、落盘确认与 UUID 幂等；CORE V29、管理员接口、MQTT worker 与 ACL 配套；真实 C→MQTT→PostgreSQL→HTTP 通过；有伙伴历史只能停用 | 当时未烧录/未部署（后续 ACC-05-01、APPEAR-E2E-01 补齐实机链路）；断连不排队为设计取舍 |
+| PET-CONSOLE-01 | 伙伴空间与装扮预览 | 软件本地已验证：CORE「伙伴」四分区（伙伴空间/衣橱与小舱/回忆与收藏/CORE 专注档案），SVG 预览、设备隔离草案、202 等待/冲突重载/未知重试、角色只读；CORE 196 项与浏览器检查通过 | 旧设备成长与 CORE 专注入口保留；未连真实设备（APPEAR-E2E-01 补下发） |
+| CONSOLE-DEPLOY-01 | 管理台与伙伴空间上线 | 已部署：CORE `88d2e90` 与 V29 上线 `pet.muyin.site`（tag `acc02-88d2e90`），停机约 64 s、V29 成功、HTTPS/SSE/页面 200；伙伴后端同时启用 | 当时 `dodo-1` 离线，换装端到端与 UI 登录/权限页未验收（后续由 ACC-05-01、APPEAR-E2E-01、CONSOLE-ACCEPT-01 补） |
+| MGMT-TELEMETRY-01 | 设备设置字段遥测契约修复 | 已部署：`ManagementCodec.config()` 接受 `screen`/`sfxVolume` 可选字段（未知键与越界仍拒绝）；`DeviceManagementFlowTest` 14 项、全量 197 项通过；`acc03-3fdca79` 上线后 `MQTT input rejected` 归零 | 未向真实设备提交含新字段配置（会写 NVS）；未做 24h 观测与浏览器验收 |
+| CONSOLE-SETTINGS-01 | 控制台可编辑屏幕与提示音 | 已部署：设备设置新增息屏超时/待机亮度/提示音音量，仅设备上报后出现并可编辑；`acc04-c88957e` 上线，接口返回真实值；fixture 浏览器检查通过 | 未向真实设备下发（会写 NVS）；换装端到端未验证 |
+| CONSOLE-ACCEPT-01 | 生产控制台浏览器级验收与运行观测基线 | 已验收：真实站点 `pet.muyin.site` + 管理员令牌 + 在网 `dodo-1`，1440×900 与 390×844 只读 16 项断言全通过；记录 `acc04-c88957e` 基线（遥测 30 s 间隔、`ERROR`/`MQTT input rejected` 为 0） | 仅 15 分钟基线；operator/viewer 真实界面可见性无证据（需生产签发只读角色令牌，待用户确认） |
+| OBSERVE-ACC04-01 | ACC-04 二十四小时观测启动 | 启动时记为进行中（窗口 `2026-11-24T14:14Z` 起 24 h，每 15 分钟一条）：采集脚本改用 `tokens.json` 结构化读取并补 `DURATION_S` 等；设备侧同期 `dodo-1` 离线约 22.3 h | [29 §19](29-acc01-production-deployment-plan.md) 仍记进行中，仓库内没有该轮正式回填结论；设备侧连续 24h 稳定证据仍缺，需用修好的脚本重跑并回填，不默认记为通过 |
+| OBSERVE-REPORT-01 | ACC-01 二十四小时观测回填结论 | 已回填：新增 `tools/observe_report.py`；ACC-01 窗口判定 **REVIEW（不通过）**——97 条样本/0 重启/0 断档，但 `status` 93 条为 `unauthorized`；设备侧 `dodo-1` 离线 22.26 h | 需用修好的采集脚本重跑；`tokens.json` 改写事件未归因 |
+| OBSERVE-SCRIPTS-01 | 观测脚本纳入版本控制 | 已交付：`deployment/observe/{service_watch.sh,device_watch.sh}` 入库并与服务器版本哈希一致；README 记录令牌抓取/PID 停止/`status=null` 语义/勿原地改运行脚本四条经验 | 当时未改在跑进程；PID 文件、`DURATION_S`、`StartedAt` 三项后续由 ARCH-REFACTOR-01 W0 补齐 |
+| OPS-ARCHIVE-01 | 清理离线归档并修回滚点 | 用户授权执行：先 `docker load` 补齐 acc01–03 镜像并核对 revision，再删 1.2 GB 离线 tar；6 分钟后被外部 `prune` 清除（触发源未归因）；实测回滚矩阵：acc01=V28，acc02–04=V29 | 回滚 acc01 需同时回退数据库；`acc05-2855fd4` 已于 CORE-DEPLOY-06 补齐 tag |
+| ACC-05-01 | 线上复核、固件烧录与成长/伙伴同步修复 | 已烧录：线上无需部署（HEAD=`c88957e`）；烧录开启成长/伙伴同步的固件，修复 `app_growth_sync_init` 早于 `load_net_config` 的初始化顺序缺陷与 CORE 查不到设备时静默返回；修复后两类观测开始入库并持续刷新 | 主机测试不覆盖初始化顺序；该缺陷只有实机能抓到；当时未下发换装（APPEAR-E2E-01 补） |
+| APPEAR-E2E-01 | 换装端到端跑通：CORE 下发 → 设备 ACK → applied | 已通过：真实 CORE 向 `dodo-1` 下发 `theme=1`，202 → 设备 ACK → 行变 `applied`（端到端 1.26 s）；重试同 requestId 200 不顶版本、改内容与陈旧版本 409；暴露 400 原因码丢失（API-ERRCODE-01） | `owned=0` 使服装/摆件分支未测；`rejected`/`expired`/`conflict`/`storage_error`/`unconfirmed` 五种回执未构造；设备当前停留在主题 1 |
+| API-ERRCODE-01 | 修复 400 原因码丢失并重新发布 | 已上线：拆分 `ApiErrors`，`theme_locked` 等五个领域码原样透出、实现细节折叠；`ApiErrorsTest` 3/3；离线导入 `acc05-2855fd4`（镜像 ID `3b9c8fd547b3`）后八条用例状态码不变、error 精确 | 当时前端 `errorNames` 未补新码（`48d8d29` 补）；未跑完整 196 项；`MQTT input rejected` 原因码日志由 CORE-DEPLOY-06 补 |
+| ARCH-REFACTOR-01 | 架构级重构方案与 W0–W2 实施 | 设计+分批实施：新增 [32](32-architecture-refactoring-plan.md)（三端现状、目标架构、量化目标与 W0–W6 切片）；W0 基线工具/采集器版本化、W1（写放大 A、启动表依赖声明与六预设校验、`ui_shell` 拆分）、W2 软件项（三键连发、快捷设置 ≤2 步、输入与 §4 降级表、C 键回归、显示状态外提）均本地主机通过并逐项推送；CORE 摄入容忍 `48d8d29` 已上线 | W2 实机 HIL 见 HIL-PREP-01、INPUT-JOY-01；W3–W6 未开始；渲染帧/语音首句延迟、写放大实机计数未采集；`app.c` 仍线性 `#if` 启动 |
+| HIL-PREP-01 | esp-sr 2.5.5 NS 帧长断言修复与 HIL 固件准备 | 已修复并烧录：`ns_create(10)` + 双 160 样本分段修复 full 预设断言重启；改 USB-Serial-JTAG 主控制台解除设备恢复锁；`build-hil` 固件（三键/摇杆/温湿度/光敏/恢复/控制台）启动正常、无外设告警；`49cf0d3` 已推送 | 完整 full 预设仍因内部 RAM 不足 UI 不启动（待 W3/资源优化）；HIL 固件无 ESP-SR/唤醒词；三键/摇杆物理接线与逐项验收见 WIRING-01、INPUT-JOY-01 |
+| WIRING-01 | 整机接线方案文档 | 文档已完成：新增 [33](33-wiring-sheet.md) 逐 GPIO/模块施工单（GPIO 总表、ST7789 与 BLK 三情形、三键/摇杆、DHT11、光敏、舵机预留、USB 主控制台、共地供电、上电检查与故障对照），[27](27-hardware-and-input.md) 与文档索引已链接 | 纯文档；用户按方案接线后仍需实物照片与逐项验收核对 |
+| CORE-DEPLOY-06 | 后台管理系统更新到 CORE 48d8d29 | 已部署：镜像发布 52083627362（首次 429 重跑）→离线导入 tag `acc06-48d8d29`；备份 dump 118,127 B、编排仅改 `image`、停机约 19 s、Flyway 仍 V29、healthy/`RestartCount=0`；在网 `dodo-1` 遥测由每 30 s 被拒恢复为接受并记 `unknown_fields` 审计；`dodo-1` 在线 | 未改共享 schema（`displayFrames`/`displayFailed` 仍未知键不落库）；未重跑全量测试/浏览器回归；回滚改回 `acc05-2855fd4` |
+| INPUT-JOY-01 | 摇杆中键确认/长按返回、上下选择、左右切页 | 已实现并烧录：中键 SHORT=确认 / LONG=返回（800 ms），左右切页、上下选择，主页左右不再开菜单；`test_navigation`、`test_growth_input` 通过，HIL 固件重烧后设备上线；`948f500` 已推送 | 摇杆实机手感与切页顺序待用户确认；HIL 固件无语音链路；条目记录的三键无反应后由用户修正 A/B 接线恢复（诊断字段未入库） |
+| REG-04 | 需求与台账复核与导航收口 | 仅文档：页首导航/当前基线/条目索引（119 个条目链接）、台账表补 49 行缺失工作项、层级与重复标题修正、CONSOLE-26 重名改为 CONSOLE-34（CORE `docs/console-ui.md` 同步）、维护约定；脚本核对表格 ID、相对链接 165 与页内锚点 123 全部可解析 | 仅文档与索引，不改业务代码/契约；生产部署与实测未受影响 |
+| CONSOLE-34 | 管理台 UI 收口：版本号、响应式顶栏与侧栏层级 | 本地已验证：版本号由构建期 `package.json` 注入（侧栏底部/登录卡片）；修复 761–920px 顶栏溢出（≤920px 隐藏连接文字与角色胶囊、设备视图 128px）；侧栏三组分隔线与当前项定位条；`npm run check`（83 token）/build 通过，真实构建产物 + 环回夹具 15 档宽度与十二页无横向溢出；CORE `d01cf06` 已推送 | 尚未发布到生产（线上入口仍 `index-5TFfPtLC.js`）；04 `ego-browser` 套件因环境未跑通；未改 API/权限/字段。编号原误记为 CONSOLE-26，已改为 CONSOLE-34 |
 
 ## 每项工作必须闭环
 
@@ -147,10 +207,68 @@
 4. 执行并核对与修改相匹配的测试/构建；记录跳过、失败和未覆盖的真实环境边界。
 5. 检查差异与秘密/产物边界，逐仓提交并正常推送，确认远程含有提交后继续下一项；不强推、不覆盖他人修改。
 6. 推送触发的 CI 需另行核对；GitHub 已有 workflow 不等于已执行。无服务器/凭据/设备时先推进独立软件工作，不伪造验收记录。
+7. 本页维护约定：状态判断只以「当前任务台账」表为准，条目区只记证据与边界。新增或变更工作项时，先在台账表追加/更新一行，再在文末追加 `## 编号 · 标题（日期，验证边界）` 条目；推送后在条目内写 `推送：` 行，并删掉与推送矛盾的“未提交/未推送”措辞。编号全局唯一（`CONSOLE-*` 取当前最大号 +1）；条目标题统一 `##` 级，日期与验证边界写在标题括号里；更新页首“更新”日期。
 
-## 本轮交付记录
+## 条目索引
 
-本轮先将 DEL-01 的实现、预检和完成状态一并提交；先前验证使用真实 Java 21/PostgreSQL/Mosquitto/Caddy 隔离进程，外部供应商及硬件仍未接入。服务端包 SHA256 和各项边界在 [部署记录](../deployment/README.md)，Linux 证据在忽略目录 `build/server-release-20261113/linux-smoke.json`；ZIP 不包含凭据，不上传 Git。
+> 按编号分组，链接直达下方条目；同一编号的多个 `ARCH-REFACTOR-01` 切片按实施顺序排列。新增条目后请用同一规则补索引。
+
+- **管理台、遥测与设备**
+  [CONSOLE-14](#console-14--管理台界面统一2026-11-16) · [CONSOLE-15](#console-15--管理台-ui-细节优化2026-11-16) · [CONSOLE-16](#console-16--按页请求与代码分割2026-11-16)
+  [CONSOLE-17](#console-17--p1-收尾错误文案反馈吸顶提示统一面板内联ota-目标token-守卫2026-11-16) · [CONSOLE-18](#console-18--只读评审驱动的可达性与视觉收口2026-11-16)
+  [CONSOLE-19](#console-19--十二页-h1-文本指纹断言2026-11-1604-517ec18) · [CONSOLE-20](#console-20--点掉未确认提示后的焦点去向2026-11-16core-437c55804-7750f04)
+  [TELEMETRY-01](#telemetry-01--遥测历史-api-与采样口径2026-11-16core-377813e) · [TELEMETRY-02](#telemetry-02--管理台状态历史与实时历史标识2026-11-16core-83e025b)
+  [TELEMETRY-03](#telemetry-03--状态历史指标切换与音频故障标记2026-11-16core-ef98bc804-1dcd617) · [TELEMETRY-04](#telemetry-04--状态历史缩放与-csv-导出2026-11-17core-f13c4f504-a7de938)
+  [TELEMETRY-05](#telemetry-05--设备-wi-fi-地址与信号2026-11-17core-865630304-f8c6610) · [TELEMETRY-06](#telemetry-06--设备卡片显示最近网络2026-11-17core-234576404-862c466)
+  [TELEMETRY-07](#telemetry-07--设备网络质量2026-11-17core-05255ed04-a6f2516) · [TELEMETRY-07 部署](#telemetry-07-部署--本机真实库迁移2026-11-17)
+  [TELEMETRY-08](#telemetry-08--设备断线历史列表2026-11-17core-6306809) · [TELEMETRY-09](#telemetry-09--bssid-与信道带宽2026-11-17core-75584bc)
+  [CONSOLE-21](#console-21--紧凑布局与-naive-ui-表单2026-11-17core-959e7b7) · [CONSOLE-22](#console-22--常用筛选与全站按钮2026-11-17core-11f6007)
+  [CONSOLE-23](#console-23--紧凑页面与一致按钮2026-11-17core-2a8f456) · [CONSOLE-24](#console-24--紧凑表格卡片与浮层2026-11-17core-450c54f) · [CONSOLE-25](#console-25--统一加载空状态与错误反馈2026-11-17)
+  [CONSOLE-26](#console-26--刷新恢复登录与令牌维护2026-11-17) · [CONSOLE-27](#console-27--登录会话跨-core-重启持久化2026-11-17) · [DEL-07](#del-07-续--core-新镜像发布与公开访问2026-11-17)
+  [DEVICE-CRED-01](#device-cred-01--设备-mqtt-凭据台账与轮换2026-11-18) · [OVERVIEW-TREND-01](#overview-trend-01--概览收件投递失败历史趋势2026-11-18) · [MSG-BATCH-01](#msg-batch-01--单条消息的投递批量撤销与重试2026-11-18)
+  [REG-01](#reg-01--全量软件回归与文档一致性核对2026-11-18) · [OVERVIEW-ALERT-01](#overview-alert-01--概览告警阈值与站内提示2026-11-18) · [ALERT-DRILL-01](#alert-drill-01--概览告警钻取到已筛选列表2026-11-18)
+  [DELIVERY-FAILURE-REASONS-01](#delivery-failure-reasons-01--概览失败原因归并与二级钻取2026-11-18) · [OVERVIEW-TZ-01](#overview-tz-01--概览今日时区可配置) · [DEVICE-LIST-01](#device-list-01--设备列表服务端筛选与分页)
+  [DEVICE-LIST-02](#device-list-02--设备名称搜索排序与每页条数) · [DEVICE-LIST-03](#device-list-03--壳层顶栏设备选择器服务端搜索) · [MSG-BATCH-02](#msg-batch-02--跨消息批量撤销与重试)
+  [DEVICE-DELETE-01](#device-delete-01--设备删除与历史保护) · [REG-02](#reg-02--管理台浏览器夹具连跑稳定性) · [DEVICE-QUEUE-01](#device-queue-01--设备卡片待接收投递数)
+  [DEVICE-FIRMWARE-01](#device-firmware-01--设备卡片最近固件版本) · [DEVICE-QUEUE-DRILL-01](#device-queue-drill-01--设备卡片待接收钻取) · [DEVICE-FIRMWARE-02](#device-firmware-02--健康-ota-回读即时更新固件版本)
+  [DEVICE-QUEUE-CLEAR-01](#device-queue-clear-01--单设备待发队列撤销) · [TEST-SEND-RECEIPT-01](#test-send-receipt-01--测试发送后的逐设备投递状态) · [TEMPLATE-DISPLAY-01](#template-display-01--模板声音与展示时长)
+  [CONSOLE-28](#console-28--最近错误筛选独立可用) · [SOURCE-01](#source-01--来源回执事件时间线) · [CONSOLE-29](#console-29--测试消息优先级选择) · [CONSOLE-31](#console-31--测试消息模板选择)
+  [CONSOLE-30](#console-30--测试消息目标设备) · [CONSOLE-32](#console-32--消息重发) · [SOURCE-02](#source-02--来源最近事件) · [MSG-01](#msg-01--消息卡片来源时间与紧急抖动) · [MSG-02](#msg-02--模板展示时长按设备上限生效)
+  [CONSOLE-33](#console-33--设备设置时长标签改为上限语义) · [REG-03](#reg-03--时长上限语义与文档一致性收口2026-11-20) · [DEVICE-QUEUE-02](#device-queue-02--设备卡片设备未读队列) · [DEVICE-SORT-01](#device-sort-01--设备列表信号排序)
+  [DEVICE-TREND-01](#device-trend-01--设备卡片信号直达网络趋势) · [RECEIPT-NAME-01](#receipt-name-01--投递状态显示设备名称) · [DELIVERY-NAME-01](#delivery-name-01--投递列表显示设备名称)
+  [DEVICE-DISCONNECTS-01](#device-disconnects-01--设备卡片-24-小时断线次数) · [DEVICE-DISCONNECT-ENTRY-01](#device-disconnect-entry-01--设备卡片断线次数直达最近断线)
+  [OVERVIEW-STAT-DRILL-01](#overview-stat-drill-01--概览在线离线计数直达设备筛选) · [OVERVIEW-STAT-DRILL-02](#overview-stat-drill-02--概览停用计数直达已停用筛选)
+  [DEVICE-DISCONNECT-EXPORT-01](#device-disconnect-export-01--最近断线导出-csv) · [RECEIPT-POLL-01](#receipt-poll-01--刚发送刚重发的投递回执自动刷新) · [AUDIT-RANGE-01](#audit-range-01--阈值变更审计按时间范围筛选)
+  [DISCONNECT-FILTER-01](#disconnect-filter-01--断线历史按原因筛选) · [CONSOLE-34](#console-34--管理台-ui-收口版本号响应式顶栏与侧栏层级2026-12-27本地验证) · [REG-04](#reg-04--需求与台账复核与导航收口2026-12-27仅文档)
+- **固件、交互与伙伴**
+  [HW-14](#hw-14--播放抖动缓冲扩容) · [PLAN-INT-01](#plan-int-01--交互与功能拓展设计方案2026-11-23仅文档) · [INT-01-S1](#int-01-s1--设置切片一息屏超时待机亮度提示音量2026-11-23仅主机测试)
+  [INT-01-S2](#int-01-s2--三物理按键输入层2026-11-23仅主机测试未接线) · [INT-01-S3](#int-01-s3--菜单表驱动重构--三键接入-ui_service2026-11-23仅主机测试) · [INT-01-S4](#int-01-s4--语音-m1-会话保持ai_conversation2026-11-23主机实机验收)
+  [INT-01-S5](#int-01-s5--专注陪伴结合息屏与静音2026-11-23主机实机验收) · [INT-01-S6](#int-01-s6--小智协议大载荷放宽与失败诊断日志2026-11-23实机验收) · [GAME-01](#game-01--栖团三键小游戏模型2026-11-24)
+  [PET-SAVE-01](#pet-save-01--轻养成收藏和伙伴存档2026-11-24) · [PET-UI-01](#pet-ui-01--栖团小舱六类菜单与三键游乐场2026-11-24) · [PET-SYNC-01](#pet-sync-01--伙伴状态与可靠换装2026-11-24)
+  [PET-CONSOLE-01](#pet-console-01--伙伴空间与装扮预览2026-11-24) · [HIL-PREP-01](#hil-prep-01--esp-sr-255-ns-帧长断言修复与-hil-固件准备2026-12-27本地--实机启动验证) · [WIRING-01](#wiring-01--整机接线方案文档2026-12-27)
+  [INPUT-JOY-01](#input-joy-01--摇杆中键确认长按返回上下选择左右切页2026-12-27本地--烧录验证)
+- **生产部署与运维**
+  [ACC-01-PLAN-01](#acc-01-plan-01--生产部署与数据库迁移执行计划2026-11-2004-ba8618e) · [ACC-01-G0-01](#acc-01-g0-01--发布-acc-01-部署镜像2026-11-23core-d2711f7--04-cdfb555)
+  [ACC-01-G1-01](#acc-01-g1-01--目标机只读盘点2026-11-23ssh-nexus-deploy) · [ACC-01-G2-01](#acc-01-g2-01--备份与隔离恢复2026-11-23) · [ACC-01-G4-01](#acc-01-g4-01--离线导入与生产升级2026-11-23)
+  [ACC-01-G6-01](#acc-01-g6-01--httpsssemqtt-tls-运行时检查2026-11-23) · [ACC-01-G6-02](#acc-01-g6-02--管理员令牌受保护文件模式2026-11-23) · [CONSOLE-DEPLOY-01](#console-deploy-01--管理台与伙伴空间上线2026-11-24真实部署)
+  [MGMT-TELEMETRY-01](#mgmt-telemetry-01--设备设置字段遥测契约修复2026-11-24已部署) · [CONSOLE-SETTINGS-01](#console-settings-01--控制台可编辑屏幕与提示音2026-11-24已部署)
+  [CONSOLE-ACCEPT-01](#console-accept-01--生产控制台浏览器级验收与运行观测基线2026-11-24) · [OBSERVE-ACC04-01](#observe-acc04-01--acc-04-二十四小时观测启动2026-11-24进行中)
+  [OBSERVE-REPORT-01](#observe-report-01--acc-01-二十四小时观测回填结论2026-11-24) · [OBSERVE-SCRIPTS-01](#observe-scripts-01--观测脚本纳入版本控制2026-11-24)
+  [OPS-ARCHIVE-01](#ops-archive-01--清理离线归档并修回滚点2026-11-24用户授权) · [ACC-05-01](#acc-05-01--线上复核固件烧录与成长伙伴同步修复2026-11-24已烧录)
+  [APPEAR-E2E-01](#appear-e2e-01--换装端到端跑通core-下发--设备-ack--applied2026-11-24已通过) · [API-ERRCODE-01](#api-errcode-01--修复-400-原因码丢失并重新发布2026-11-24已上线)
+  [CORE-DEPLOY-06](#core-deploy-06--后台管理系统更新到-core-48d8d292026-12-27已部署)
+- **架构重构（ARCH-REFACTOR-01 切片）**
+  [ARCH-REFACTOR-01 架构级重构设计方案](#arch-refactor-01--架构级重构设计方案2026-12-26仅文档) · [ARCH-REFACTOR-01 W0/W1 首批代码实施](#arch-refactor-01--w0w1-首批代码实施2026-12-26本地验证未实机)
+  [ARCH-REFACTOR-01 W0 基线工具与采集器版本化](#arch-refactor-01--w0-基线工具与采集器版本化2026-12-26本地验证) · [ARCH-REFACTOR-01 W1/O3 消息写放大 A 方案](#arch-refactor-01--w1o3-消息写放大-a-方案2026-12-26本地验证)
+  [ARCH-REFACTOR-01 W1/O2 启动表依赖声明 + 六预设拓扑校验](#arch-refactor-01--w1o2-启动表依赖声明--六预设拓扑校验2026-12-26本地验证)
+  [ARCH-REFACTOR-01 W1 ui_service 拆分 ui_shell](#arch-refactor-01--w1-ui_service-拆分-ui_shell2026-12-26本地验证) · [ARCH-REFACTOR-01 W2 三键连发](#arch-refactor-01--w2-三键连发2026-12-26本地验证)
+  [ARCH-REFACTOR-01 W2 快捷设置 ≤2 步](#arch-refactor-01--w2-快捷设置-2-步2026-12-26本地验证) · [ARCH-REFACTOR-01 W2 降级表测试](#arch-refactor-01--w2-降级表测试2026-12-26本地验证)
+  [ARCH-REFACTOR-01 W2 C 短按会话 / C 长按静音行为回归](#arch-refactor-01--w2-c-短按会话--c-长按静音行为回归2026-12-26本地验证)
+  [ARCH-REFACTOR-01 W2 显示状态纯逻辑外提与设置文案去重](#arch-refactor-01--w2-显示状态纯逻辑外提与设置文案去重2026-12-26本地验证) · [ARCH-REFACTOR-01 W2 §4 降级矩阵收敛为显式表](#arch-refactor-01--w2-4-降级矩阵收敛为显式表2026-12-26本地验证)
+
+## 交付记录
+
+本节为 2026-11-13 至 2026-11-20 的交付流水（按时间顺序）；此后的工作项见下方编号条目。DEL-01 的实现、预检和完成状态一并提交；先前验证使用真实 Java 21/PostgreSQL/Mosquitto/Caddy 隔离进程，外部供应商及硬件仍未接入。服务端包 SHA256 和各项边界在 [部署记录](../deployment/README.md)，Linux 证据在忽略目录 `build/server-release-20261113/linux-smoke.json`；ZIP 不包含凭据，不上传 Git。
 
 CORE 文档提交 `ac9a29a` 与源码基线已推送至私有 [nexus-core/codex/core-baseline](https://github.com/liuyiwuqing/nexus-core/tree/codex/core-baseline)。04 的远程为私有 [ai-desktop-pet/main](https://github.com/liuyiwuqing/ai-desktop-pet/tree/main)，本项提交同时交付之前未推送的 `959a4a4`；后续每项文档随对应代码提交，提交号查 Git 历史，推送另以远程分支核对。
 
@@ -989,7 +1107,7 @@ CORE 新增 `POST /api/v1/messages/{id}/deliveries/cancel` 与 `/retry`，带 `d
 
 推送与 CI（2026-11-18）：CORE `bfb56a6`（13 个文件）与 04 `58903f1`（5 个文件）分别提交并推送，两仓改动按契约配对记录在案。CI 结果：CORE `Docker deployment` [#44231867458](https://github.com/liuyiwuqing/nexus-core/actions/runs/44231867458) `success`（含真实隔离 Compose 部署与仅镜像初始化复验）；04 `Software checks` [#44231878359](https://github.com/liuyiwuqing/ai-desktop-pet/actions/runs/44231878359) `success`（host/protocol/DSP/LVGL 检查）。这两条是远程 CI 的结果，仍不等于 ACC-01 的真实部署与 ACC-02 的真机验收——本项没有上过真机，也没有连过生产库。
 
-### DEVICE-FILTER-01 · 设备页状态筛选与离线告警钻取（2026-11-18）
+#### DEVICE-FILTER-01 · 设备页状态筛选与离线告警钻取（2026-11-18）
 
 `devices_online` 此前只把用户送到设备页，页面没有状态筛选，用户还得自己从整张列表里找。本项把目标改成 `{"tab":"devices","status":"offline"}`，并给设备页加上「全部/在线/离线/已停用」。
 
@@ -1011,7 +1129,7 @@ CORE 新增 `POST /api/v1/messages/{id}/deliveries/cancel` 与 `/retry`，带 `d
 
 推送与 CI（2026-11-18）：CORE `a13903b`（7 个文件）与 04 `26e19f7`（4 个文件）分别提交并推送，`git ls-remote` 核对远端分支均指向该提交。CI：CORE `Docker deployment` [#44244210429](https://github.com/liuyiwuqing/nexus-core/actions/runs/44244210429) `success`（含隔离 Compose 部署复验）；04 `Software checks` [#44244216523](https://github.com/liuyiwuqing/ai-desktop-pet/actions/runs/44244216523) `success`（八个 job 全绿）。远程 CI 不等于真实部署或实机验收；本项仍未连接真实 CORE/PostgreSQL/Broker/设备。
 
-### ALERT-CONFIG-01 · 概览告警阈值可配置与变更审计（2026-11-18）
+#### ALERT-CONFIG-01 · 概览告警阈值可配置与变更审计（2026-11-18）
 
 概览的四个阈值此前是 `OverviewAlerts` 里的常量，改一次要改代码、发版并重跑回归。本项把它们移入数据库：
 
@@ -1034,7 +1152,7 @@ CORE 新增 `POST /api/v1/messages/{id}/deliveries/cancel` 与 `/retry`，带 `d
 
 推送与 CI（2026-11-18）：CORE `98f7993`（11 个文件）与 04 `6dbc094`（4 个文件）分别提交并推送，`git ls-remote` 核对远端分支均指向该提交。CI：CORE `Docker deployment` [#44246903345](https://github.com/liuyiwuqing/nexus-core/actions/runs/44246903345) `success`（含隔离 Compose 部署与仅镜像初始化复验）；04 `Software checks` [#44246897596](https://github.com/liuyiwuqing/ai-desktop-pet/actions/runs/44246897596) `success`（八个 job 全绿）。远程 CI 不等于真实部署或实机验收；本项仍未连接真实 CORE/PostgreSQL/Broker/设备。
 
-### TREND-REASON-01 · 趋势失败原因折行与按原因收窄（2026-11-18）
+#### TREND-REASON-01 · 趋势失败原因折行与按原因收窄（2026-11-18）
 
 趋势此前只有一条失败事件序列，能看出某天失败变多，却看不出是"确认超时"还是"设备忙"；今日原因折行只覆盖 UTC 今日，跨天分布还要回去逐条筛投递列表。本项把原因折行接到趋势窗口：
 
@@ -1052,7 +1170,7 @@ CORE 新增 `POST /api/v1/messages/{id}/deliveries/cancel` 与 `/retry`，带 `d
 
 推送与 CI（2026-11-18）：CORE `e0280fd` / 04 `f3e53b3` 已推送，`git ls-remote` 核对远端分支均指向该提交。CI：CORE `Docker deployment` [#44249292575](https://github.com/liuyiwuqing/nexus-core/actions/runs/44249292575) `success`；04 `Software checks` [#44249305286](https://github.com/liuyiwuqing/ai-desktop-pet/actions/runs/44249305286) `success`（八个 job 全绿）。两项 workflow 不运行本项 65 项浏览器专项或完整 Maven 集成套件，这些仍为本地证据；远程 CI 不等于真实部署或实机验收。
 
-### AUDIT-PAGE-01 · 阈值变更审计列表与向前翻页（2026-11-18）
+#### AUDIT-PAGE-01 · 阈值变更审计列表与向前翻页（2026-11-18）
 
 此前阈值读取只回最近 20 条，表单只显示由列表长度推断的“已记录 N 次变更”；更早的记录虽在库中，却没有读取入口，也没有界面列出每条审计。本项把审计做成可读列表并补上向前翻页：
 
@@ -1974,21 +2092,20 @@ APPEAR-E2E-01 暴露的缺陷：`ApiErrors` 用同一个 `@ExceptionHandler` 收
 
 ## ARCH-REFACTOR-01 · 架构级重构设计方案（2026-12-26，仅文档）
 
-基于真实源码与台账（04 `75d9493`、CORE `2855fd4`）输出 [32 架构级重构设计方案](32-architecture-refactoring-plan.md)：三端模块结构/性能瓶颈/稳定性风险/交互痛点/功能缺口盘点，一体化目标架构（分层、模块职责、数据流与状态管理、统一命令信封契约、异常容错矩阵、场景×输入映射与三条主链路时序），四个量化目标口径（性能 99
-## ARCH-REFACTOR-01 · 架构级重构设计方案（2026-12-26，仅文档）
-
 基于真实源码与台账（04 `75d9493`、CORE `2855fd4`）输出 [32 架构级重构设计方案](32-architecture-refactoring-plan.md)：三端模块结构/性能瓶颈/稳定性风险/交互痛点/功能缺口盘点；一体化目标架构（分层、模块职责、数据流与状态管理、统一命令信封契约、异常容错矩阵、场景×输入映射与三条主链路时序）；四个量化目标口径（性能 99%、ESP32 稳定流畅度 99%、功能完整度、交互便捷度 99%，未实测项标注待 W0 基线采集）；W0–W6 实施切片；迁移风险与回滚。
 
 边界：仅新增文档与 `docs/README.md` 索引登记，未改代码、契约或 schema；各目标基线性项（帧耗时、写放大、首屏 TTI 等）需 W0 基线采集后回填，不以设计值冒充实测。
 
-## ARCH-REFACTOR-01 · W0/W1 首批代码实施（2026-12-26，本地验证，未提交/未推送/未实机）
+## ARCH-REFACTOR-01 · W0/W1 首批代码实施（2026-12-26，本地验证，未实机）
 
 按 `32-architecture-refactoring-plan.md` 实施首批低风险项（04 固件 + CORE 配套）：
 
 - 04 固件：CORE 无关的启动表纯逻辑 `pet/startup.h`+`core/src/startup.c`（拓扑序/环/前驱缺失/降级 `required=false`、ACC-05 `settings` 排最前），主机用例 `test_startup.c` 已注册进 `tools/ci/test_host.sh`；`app_startup.c` 声明式启动表（六预设按 `CONFIG_*` 裁剪）在组合根 `app.c` 接入拓扑校验与 `startup order:` 日志（不改下方线性 `#if` 启动序）；输入仲裁纯逻辑 `input_arbiter.c`（息屏>消息>AI 会话>播报>菜单>主页）接入 `ui_service.c`；`event_bus` 订阅幂等（同 handler 重复订阅不占槽不重复回调）；写放大观测：`storage.c` 记录上次写入字节、`message_store.c` 累计 saves/saved_bytes，经 `pet_message_hub_write_metrics()` 在 `/diagnostics` 输出 `msgStoreSaves/msgStoreBytes`，遥测日志 `nvsWrites/nvsFailures/heapInternal/w0=1`，另有 `internalLowWater/heapLowWater`（<80 KB 置位）；TLS 分配失败释放重试一次：`pet_net_tls_alloc_retryable()` 分类 + `net_esp.c` 重建 MQTT 客户端重试一次（附堆日志），`xiaozhi_wss.c` 每回合重试一次。
 - CORE（`nexus-core` 配套提交）：`ManagementCodec.fields()` 未知字段默认容忍并记入线程旁路（`parse` 开头清零，`nextUnknown()` 取走），缺失必填/类型/范围仍严格，未知键不落库；HTTP 入站五处控制器入口临时 `beginStrictUnknown()` 保持 400 `unknown_management_field` 契约；`MqttTransport` 摄入失败日志改 `reasonCode`+`topic`+`digest`（payload SHA-256 前 8 字节）+异常类；`DeviceManagementService.telemetry` 未知字段写 `device_config_audit`（`actor=core, event=unknown_fields`）+ WARN，伴生/成长/OTA 三个 `*_status` 摄入加 `logUnknown` WARN；前端 `errorNames` 补 6 个 `*_management_*`/`missing_management_field` 文案；`DeviceManagementFlowTest` 新增未知键遥测仍入库、未知键不落库断言；`DeviceGrowthFlowTest` 移除“带 `unknown` 键的快照应被拒收”的旧断言。
 - 验证（命令与结果）：04 `bash tools/ci/test_host.sh` exit=0（含 `test_startup`/`test_input_arbiter`，124 个 passed，`Ran 5 tests OK`）；`bash tools/ci/test_ai_wss_host.sh` exit=0（全部场景）；full 预设 `idf.py build` exit=0；CORE `JAVA_HOME=21.0.11-zulu mvn -o -Dtest=ApiErrorsTest,DeviceManagementFlowTest,CompanionFlowTest,DeviceGrowthFlowTest,RemoteOtaFlowTest test` 32 项通过 0 失败 4 跳过（跨语言固件 peer），前端 `npm run check`/`npm run build` 通过。
-- 边界：仅本地主机/目标构建与真实 PostgreSQL/MQTT 测试容器，**未提交、未推送、未部署、未烧录实机、未跑 full 预设以外矩阵与 24 h 观测**；`app.c` 仍线性 `#if` 启动（启动表只做拓扑校验与日志，尚未按表执行）；`release_psram_for_tls()` 目前仅输出堆日志（无可独立回收的 PSRAM 缓冲）；W0 基线工具、Playwright TTI、写放大 A/B 方案、`ui_shell` 拆分、镜像瘦身等仍待做。跨仓配套关系：CORE 摄入层未知字段容忍与 04 固件侧兼容配套（04 契约 schema 未改 `additionalProperties:false`）。
+- 边界：仅本地主机/目标构建与真实 PostgreSQL/MQTT 测试容器，**未部署、未烧录实机、未跑 full 预设以外矩阵与 24 h 观测**；`app.c` 仍线性 `#if` 启动（启动表只做拓扑校验与日志，尚未按表执行）；`release_psram_for_tls()` 目前仅输出堆日志（无可独立回收的 PSRAM 缓冲）；W0 基线工具、Playwright TTI、写放大 A/B 方案、`ui_shell` 拆分、镜像瘦身等仍待做。跨仓配套关系：CORE 摄入层未知字段容忍与 04 固件侧兼容配套（04 契约 schema 未改 `additionalProperties:false`）。
+
+推送：04 提交 `d67d4f5`（首批实施）已推到 `origin/main`；CORE 配套 `48d8d29` 已推送 `codex/core-baseline` 并于 2026-12-27 上线（CORE-DEPLOY-06）。远程 CI 未另行等待与核对。
 
 ## ARCH-REFACTOR-01 · W0 基线工具与采集器版本化（2026-12-26，本地验证）
 
@@ -2001,7 +2118,7 @@ APPEAR-E2E-01 暴露的缺陷：`ApiErrors` 用同一个 `@ExceptionHandler` 收
 
 验证：`python3 tools/ci/test_w0_baseline.py` 17 项 OK；`python3 tools/ci/test_observe_report.py` 8 项 OK；`python3 tools/ci/check_observe_collectors.py` exit=0；`python3 tools/w0_baseline.py check` exit=2（剩「设备渲染帧耗时」「语音端到端首句延迟」两行待测，符合预期）；`python3 tools/schema_codegen.py --check` OK；`bash tools/ci/test_host.sh` exit=0；full 预设 `idf.py build` exit=0。
 
-边界：TTI 为本机 loopback + headless（无真实网络/数据/设备延迟，非 Lighthouse 口径）；设备渲染帧/语音首句延迟无实机观测，仍未回填；观测采集器新版未部署到目标机、未做逐字节核对（无目标服务器）；未提交/推送/烧录/实机验证。
+边界：TTI 为本机 loopback + headless（无真实网络/数据/设备延迟，非 Lighthouse 口径）；设备渲染帧/语音首句延迟无实机观测，仍未回填；观测采集器新版未部署到目标机、未做逐字节核对（本项未连接目标机）；未烧录/实机验证（推送见下）。
 
 W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `docs/w0-baseline-report.json`——`python3 tools/w0_baseline.py report --page firmware/build-w0-page/run5.ndjson --format md --write docs/w0-baseline-report.json`（退出码 2：device 缺输入，属预期；报告里路径已改仓库相对路径，不含本机用户名）。
 
@@ -2014,7 +2131,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - `firmware/components/svc_message_hub/src/message_service.c`：删除旧 `commit_locked`（只对当前内存状态做 `memcmp`），改为与「上次成功落盘 / 加载状态」全量比较的 `s_baseline`（堆上 `pet_message_snapshot_t *`，SPIRAM 优先、失败回退内部 RAM）。`baseline_capture_locked()` 记录已提交队列槽/去重环/回执；`state_differs_locked(next)` 比较队列槽（`memcmp` 整块）、去重环、回执计数与内容；`batch_commit_locked(next)` 有差异才调用一次 `pet_message_store_save(s_work)`，无差异跳过 Flash、仅更新内存统计（同值重投、空 flush、未过期 purge、同状态 ack 均零写入），成功或跳过都把本批结果作为新基线；写失败保持旧可见状态（基线不变）。`ingest`/`ack`/`flush_acks`/`purge_expired` 四个入口统一走 `batch_commit_locked`；一次 ingest 内的过期清理 + 入队 + 回执合并为一次写。`pet_message_hub_init` 加载或空态后建立基线（`s_store_ready=false` 时不建基线，首次真实变化仍写）。主机可观测钩子 `PET_MESSAGE_HUB_HOST_METRICS` 编译期启用，目标构建无影响。
 - 测试：`firmware/tests/host/test_message_service.c` 新增 `write-amplification`（3 条入队 3 写、flush 3 条 6 写、再 flush 0 写、同值重投 7 写、flush 8 写、未过期 purge 0 写、同状态 ack 0 写）与 `write-coalesce`（在 `first` 恰好过期时刻 ingest `second`：清理 + 入队 + 回执合并为 1 次写，后续同 now purge 0 写、过期后 purge 1 次写）；`tools/ci/test_host.sh` 构建 `test_message_service` 加 `-DPET_MESSAGE_HUB_HOST_METRICS=1` 并登记两场景。
 - 验证：`bash tools/ci/test_host.sh` exit=0（含 `write-amplification` / `write-coalesce`）；full 预设（`sdkconfig.defaults`+`profiles/full.defaults`+`profiles/diagnostic.defaults`+临时测试 OTA 公钥）`idf.py -C firmware -B build-w1-full … build` exit=0，产物 `nexus_pet.bin` 3,757,296 B（`build-w1-full/` 为忽略目录）。
-- 边界：A 方案只改写入**次数**（同值重投/空 flush/无变化 purge/同状态 ack 归零，单次调用内多状态变更合并为一次），不改变单次 blob 写入体积（未做 B 方案的增量日志/压缩）；未做跨调用延迟合并（不引入 tick 延迟，掉电语义与逐次提交一致）；24 h 实机写计数观测（`msgStoreSaves/msgStoreBytes`）与方案 §7「NVS 写放大」行待目标设备回填；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：A 方案只改写入**次数**（同值重投/空 flush/无变化 purge/同状态 ack 归零，单次调用内多状态变更合并为一次），不改变单次 blob 写入体积（未做 B 方案的增量日志/压缩）；未做跨调用延迟合并（不引入 tick 延迟，掉电语义与逐次提交一致）；24 h 实机写计数观测（`msgStoreSaves/msgStoreBytes`）与方案 §7「NVS 写放大」行待目标设备回填（推送见下）。
 
 推送：04 提交 `d2ce0b0` 已推到 `origin/main`（`c7dfc6d..d2ce0b0`，`git ls-remote origin main` 与本地 HEAD 同为 `d2ce0b0a8276268…`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
 
@@ -2060,7 +2177,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - `firmware/components/ui_lvgl/src/ui_service.c`：`key_dispatch` 在长按静音与场景动作表之前先处理 `PET_KEY_EVENT_REPEAT`（菜单内 `pet_growth_input_move(..., false, now)` + `screen_activity`），其余直接返回；长按静音等语义不受连发影响。
 - 测试 `firmware/tests/host/test_key_input.c`：新增 `test_tracker_repeat`（800ms `LONG_PRESS` → 每 200ms `REPEAT` → 长 tick 只补一个 → 释放无短按 → 二次按住重新计时）与 `test_key_repeat_actions`（7 场景 × 3 键矩阵，仅 `MENU+B = NEXT`）；既有 `test_tracker_combo` 中「A 长按后仍按住」的 tick 由 0 改为断言 1 个 `REPEAT`（新语义，B 仍独立短按）。
 - 验证：`bash tools/ci/test_host.sh` exit=0（新增输出 `key tracker: long press then 5Hz repeat, no short on release passed`、`key repeat actions: menu B = next, others none passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`keys.c`/`key_actions.c`/`ui_service.c` 无 warning（构建目录为忽略目录）。
-- 边界：连发只映射菜单内 B=下一项（可连续翻页/调整数值项，数值项每次连发 `adjust_setting` 仍走 `pet_config_submit`，保存中提示「正在保存设置」），未给 TTS 音量等其它场景加连发；BOOT 按钮路径 `pet_growth_input_update` 的按住逻辑未改；实机手感（5Hz 是否过快/过慢）与 HIL 验收待设备；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：连发只映射菜单内 B=下一项（可连续翻页/调整数值项，数值项每次连发 `adjust_setting` 仍走 `pet_config_submit`，保存中提示「正在保存设置」），未给 TTS 音量等其它场景加连发；BOOT 按钮路径 `pet_growth_input_update` 的按住逻辑未改；实机手感（5Hz 是否过快/过慢）与 HIL 验收待设备（推送见下）。
 
 推送：04 提交 `42f022f` 已推到 `origin/main`（`54299ea..42f022f`，`git ls-remote origin main` 与本地 HEAD 同为 `42f022fe2587eb499554da4edbc29717690f9d5c`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
 
@@ -2073,7 +2190,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - `firmware/components/ui_lvgl/src/ui_service.c`：`PET_UI_ACTION_QUICK_SETTINGS` 分支 `selection` 由 0 改为 `PET_UI_QUICK_SETTINGS_INDEX`（菜单打开落在亮度 +）；其余场景动作表不变。
 - 测试：`firmware/tests/host/test_menu_def.c` 更新设置页项序断言（`items[2]=BRIGHTNESS_UP`、`items[4]=SCREEN_TIMEOUT`）；`firmware/tests/host/test_ui_shell.c::test_quick_setting_reach` 先用 `menu_def` 校验索引常量一致，再用 `pet_growth_input_*` 实跑：快捷索引下确认 → 亮度 +（菜单保持打开可连续调），B 短按一次到亮度 −、再一次到息屏时长并确认，越界回绕仍可继续移动；`tools/ci/test_host.sh` 的 `test_ui_shell` 段链接 `menu_def.c`/`growth_input.c`，`-I hal_inc`。
 - 验证：`bash tools/ci/test_host.sh` exit=0（输出 `ui shell: setting step/clamp/cycle/text and quick-setting reach passed`、`menu def: ... passed`、`growth input: ... passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`ui_service.c`/`menu_def.c`/`ui_shell.c` 无 warning。
-- 边界：只调整「长按 B 进设置页后的落点 + 设置页项序」，未新增独立快捷设置弹层/摇杆直达；音量 + 从索引 2 回退 2 项到索引 0；息屏时长需在菜单内再用 B 短按 2 次（即长按 B 后共 2 次「下一项」+ 1 次确认）；HIL 场景表逐项验收与实机手感待设备；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：只调整「长按 B 进设置页后的落点 + 设置页项序」，未新增独立快捷设置弹层/摇杆直达；音量 + 从索引 2 回退 2 项到索引 0；息屏时长需在菜单内再用 B 短按 2 次（即长按 B 后共 2 次「下一项」+ 1 次确认）；HIL 场景表逐项验收与实机手感待设备（推送见下）。
 
 推送：04 提交 `0ad396e` 已推到 `origin/main`（`6edd604..0ad396e`，`git ls-remote origin main` 与本地 HEAD 同为 `0ad396e04d01aedbfc17c99e94f1df51738206ac`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
 
@@ -2085,7 +2202,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - `firmware/components/ui_lvgl/src/ui_service.c`：三键派发改用 `pet_input_keys_enabled`（原 `if (ui->keys_available)`），摇杆采样读取改用 `pet_input_joystick_enabled`（原 `if (ui->navigation_available)`）；行为等价，只是把判断显式成表。
 - 测试 `firmware/tests/host/test_input_arbiter.c`：拆出 `test_scene_priority` 与新增 `test_degrade_table`——正常/摇杆故障/三键故障/双故障四态：摇杆故障时三键仍派发（回退三键）、三键故障时停派发（回退 BOOT，BOOT 由 ui 主循环独立处理）、双故障仅 BOOT；摇杆样本无效（掉线）不采纳方向；任何组合下场景判定仍可得出主页（不产生“全局不可用”）；NULL 安全。
 - 验证：`bash tools/ci/test_host.sh` exit=0（输出 `input arbiter: scene priority ... passed`、`input degrade table: joystick->keys->boot fallback and no-go-global passed`）；目标构建 `idf.py` default/full/off 三预设均 exit=0，`ui_service.c`/`input_arbiter.c` 无 warning。
-- 边界：本次只收敛「输入降级表」（摇杆/三键/BOOT，§4 输入容错行 + §7.3 降级覆盖）；语音/网络/显示/传感器四类降级仍由各自模块已有行为承担（如 AI 不可用仍走按键与菜单、断网仍走本地成长/小游戏，未在本项改动）；实机故障注入（摇杆拔线/按键短路）未做；`PET_UI_SCENE_SLEEP` 在三键路径不可达（`input_arbiter` 无 sleep 状态）为既有事实，未在本项改动；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：本次只收敛「输入降级表」（摇杆/三键/BOOT，§4 输入容错行 + §7.3 降级覆盖）；语音/网络/显示/传感器四类降级仍由各自模块已有行为承担（如 AI 不可用仍走按键与菜单、断网仍走本地成长/小游戏，未在本项改动）；实机故障注入（摇杆拔线/按键短路）未做；`PET_UI_SCENE_SLEEP` 在三键路径不可达（`input_arbiter` 无 sleep 状态）为既有事实，未在本项改动（推送见下）。
 
 推送：04 提交 `783d8ad` 已推到 `origin/main`（`3069672..783d8ad`，`git ls-remote origin main` 与本地 HEAD 同为 `783d8ad83b4ba51eb433286f4259d5f7cd6b33a2`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
 
@@ -2100,7 +2217,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
   4. 不变量：`HOME/MENU/AI_TALK/TTS_PLAYBACK` 四场景长按 C 恒为 `MUTE_TOGGLE`；`MESSAGE` 按矩阵为 `MESSAGE_CLEAR`、`SLEEP` 为 `SCREEN_OFF`、`SCREEN_OFF` 为 `NONE`；
   5. 非待机场景短按 C 沿用矩阵（消息=播报本条、菜单=开始对话、播报=重播、睡眠=静音对话、息屏=点亮+对话）。
 - 验证：`bash tools/ci/test_host.sh` exit=0（新增输出 `key actions: C short = session/talk, C long = mute (all non-off scenes), null = passed`，`key actions: scene x key mapping matrix passed` 同时通过）。本项只改测试文件，目标构建无改动（沿用上一项 `783d8ad` 的 default/full/off 构建结果）。
-- 边界：主机侧验证矩阵语义与「长按 C 恒静音」的 5 场景不变量，**不能替代**实机 HIL（三键接线、触感、C 长按在真实 AI 会话中的静音/打断时序、消息场景长按清除）；`PET_UI_SCENE_SLEEP` 在三键路径仍不可达（`input_arbiter` 无 sleep 状态，既有事实，本项未改）；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：主机侧验证矩阵语义与「长按 C 恒静音」的 5 场景不变量，**不能替代**实机 HIL（三键接线、触感、C 长按在真实 AI 会话中的静音/打断时序、消息场景长按清除）；`PET_UI_SCENE_SLEEP` 在三键路径仍不可达（`input_arbiter` 无 sleep 状态，既有事实，本项未改）（推送见下）。
 
 推送：04 提交 `a29429e` 已推到 `origin/main`（`8008355..a29429e`，`git ls-remote origin main` 与本地 HEAD 同为 `a29429e183ef31e5fc161d71b60a219586a02e79`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
 
@@ -2120,7 +2237,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - `firmware/components/ui_lvgl/src/growth_view.c`：设置页当前值文案由 5 处内联 `lv_label_set_text_fmt` 改为调用 `pet_ui_shell_setting_value_text`，与 `pet_ui_shell_setting_text` 共用一套模板来源（输出文本不变）。
 - 测试 `firmware/tests/host/test_ui_shell.c`：新增 `test_idle_dim_and_timeout`（阈值边界、专注立即压暗、不提升、32 位回绕）、`test_screen_activity_state`（重置/唤醒重绘/幂等）、`test_privacy_badge`（全部优先级分支、AI 主画面清空、成长空间短文本、NULL/空缓冲）、`test_voice_page_visibility`、`test_setting_value_text`；原有 6 组保留。
 - 验证：`bash tools/ci/test_host.sh` exit=0，新增输出 `ui shell: setting step/clamp/cycle/text, quick-setting reach, display state and privacy badge passed`；目标构建 `idf.py` default/full/off 三预设均 exit=0（绝对路径 `SDKCONFIG_DEFAULTS`，full 追加 `build-w1-full/ota.defaults`），`ui_service.c`/`ui_shell.c`/`growth_view.c` 无 warning/error。
-- 边界：只做「显示状态纯逻辑外提 + 文案去重」，未改渲染/任务循环结构、未拆 `ui_service.c` 文件、未动 `input_arbiter`/`key_actions` 行为；`growth_view.c` 的 `lv_label_set_text_fmt` → `pet_ui_shell_setting_value_text` + `lv_label_set_text` 对相同数值输出字节一致（标签未设自定义滚动/溢出模式，默认长模式短文本表现一致），**实机画面未核对**；`ui_service.c` 仍需 LVGL 的 `ai_view.root`/`space.root` 可见性查询，故不引入 LVGL 头依赖到 `ui_shell`；§4 降级矩阵的语音/网络/显示/传感器四类仍由各模块既有行为承担（本项未扩展为显式表）；实机 HIL 与 W2 实机验收未做；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：只做「显示状态纯逻辑外提 + 文案去重」，未改渲染/任务循环结构、未拆 `ui_service.c` 文件、未动 `input_arbiter`/`key_actions` 行为；`growth_view.c` 的 `lv_label_set_text_fmt` → `pet_ui_shell_setting_value_text` + `lv_label_set_text` 对相同数值输出字节一致（标签未设自定义滚动/溢出模式，默认长模式短文本表现一致），**实机画面未核对**；`ui_service.c` 仍需 LVGL 的 `ai_view.root`/`space.root` 可见性查询，故不引入 LVGL 头依赖到 `ui_shell`；§4 降级矩阵的语音/网络/显示/传感器四类仍由各模块既有行为承担（本项未扩展为显式表）；实机 HIL 与 W2 实机验收未做（推送见下）。
 
 推送：04 提交 `2f5c7a9` 已推到 `origin/main`（`635a9df..2f5c7a9`，`git ls-remote origin main` 与本地 HEAD 同为 `2f5c7a9f2c4308564dd0de1c3c1d510e9c359839`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
 
@@ -2132,7 +2249,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - `firmware/components/ui_lvgl/src/ui_service.c`：`growth_input.voice_ready` 改由 `pet_ui_shell_voice_degrade` 计算（语义同原 `ai_available && voice_enabled && ready && !faulted`）；`refresh` 失败判定改用 `pet_ui_shell_display_degrade`（保留原 `frame_failed || elapsed>100 || brightness==0 || backlight!=OK` 等价条件，亮度 0 以 `brightness_zero` 输入）；`climate_panel` 渲染由 `pet_ui_shell_sensor_degrade` 决定传快照/图表还是 NULL（`ready && status != PET_CLIMATE_STATUS_FAULT` 才给快照，图表不可用给 NULL）；`growth_input.network_enabled` 改由 `pet_ui_shell_network_degrade` 得出（与 `PET_SETUP_PORTAL_ENABLED` 门控一致）。
 - 测试 `firmware/tests/host/test_ui_shell.c`：新增 `test_degrade_matrix` 覆盖四条路径的正常/降级/NULL 安全；`bash tools/ci/test_host.sh` exit=0，输出 `ui shell: setting step/clamp/cycle/text, quick-setting reach, display state, privacy badge and degrade matrix passed`。
 - 验证：`bash tools/ci/test_host.sh` exit=0；目标构建 `idf.py` default/full/off 三预设均 exit=0（full 启用 `CLIMATE_ENABLED`/`GROWTH_ENABLED`/`AI_ENABLED`/`INPUT_TRIPLE`/`EXT_LIGHT_SENSOR`，default 启用 `SETUP_PORTAL_ENABLED`/`INPUT_TRIPLE`，off 关 `INPUT_TRIPLE`），`ui_service.c`/`ui_shell.c`/`growth_view.c` 无 warning/error。
-- 边界：显示降级只收敛「刷新失败判定」，`refresh` 的背光调用顺序与原实现一致（先 `backlight(applied)` 再在失败时 `backlight(0)`）；`climate_panel` 由原 `ready ? &snapshot : NULL` 改为要求 `status != PET_CLIMATE_STATUS_FAULT` 才传快照，故障时渲染层按既有 NULL 分支显示“不可用/回退值”，故障重试提示与 3 秒窗口未改；光照 `applied` 仍由 `pet_ambient_brightness` 计算（未改为强制 `requested`，避免在 `ambient_read` 提供方式空实现时改变行为）；`network_enabled` 仍随 `PET_SETUP_PORTAL_ENABLED` 编译门控、未做运行时断网切换；本项是「显式表 + 主机测试」收敛，未新增运行时网络状态源或故障注入；实机故障注入（语音服务挂掉、断网、传感器掉线、屏幕写失败）与 W2 HIL 未做；**未提交/未推送**（本次连同台账一并提交后核对远程）。
+- 边界：显示降级只收敛「刷新失败判定」，`refresh` 的背光调用顺序与原实现一致（先 `backlight(applied)` 再在失败时 `backlight(0)`）；`climate_panel` 由原 `ready ? &snapshot : NULL` 改为要求 `status != PET_CLIMATE_STATUS_FAULT` 才传快照，故障时渲染层按既有 NULL 分支显示“不可用/回退值”，故障重试提示与 3 秒窗口未改；光照 `applied` 仍由 `pet_ambient_brightness` 计算（未改为强制 `requested`，避免在 `ambient_read` 提供方式空实现时改变行为）；`network_enabled` 仍随 `PET_SETUP_PORTAL_ENABLED` 编译门控、未做运行时断网切换；本项是「显式表 + 主机测试」收敛，未新增运行时网络状态源或故障注入；实机故障注入（语音服务挂掉、断网、传感器掉线、屏幕写失败）与 W2 HIL 未做（推送见下）。
 
 推送：04 提交 `88d881f` 已推到 `origin/main`（`2f5c7a9..88d881f`，`git ls-remote origin main` 与本地 HEAD 同为 `88d881f8dc3e2c791ab93062ef7d4fa0ccbe4340`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
 
@@ -2181,7 +2298,9 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 构建/烧录：HIL 固件 `build-hil` 重建 exit=0；esptool `write-flash`（0x0/0x8000/0x19000/0x20000/0xe20000）`Hash of data verified`，未擦 NVS；重启后设备重新上线（`dodo-1` online，`last_seen` 推进，遥测 `displayFrames` 重新累计到 1338+、`displayFailed=1`）。`docs/27`、`docs/33` 已同步新操作表。
 - 边界：只是主机测试 + 启动/联网验证，**摇杆手感、切页顺序、按键是否实际触发仍待用户实机确认**；本固件未启用 ESP-SR/WakeNet/DSP，AI 对话/TTS 场景无法完整验证；长按中键不再说话是需求取舍（改由 BOOT），若用户需要“长按中键说话”需再定规则；主页没有独立多主页，左右推统一映射为浏览未读。**三键 A/B/C 用户反馈按下无反应**，固件侧配置（`PET_INPUT_TRIPLE=y`、13/14/41 内部上拉低有效）与主机测试均正常，已请用户做“GPIO 直接短接到 GND”与万用表通断测试，尚未定位（待用户回报）。
 
-## CONSOLE-26 · 管理台 UI 收口：版本号、响应式顶栏与侧栏层级（2026-12-27，本地验证）
+## CONSOLE-34 · 管理台 UI 收口：版本号、响应式顶栏与侧栏层级（2026-12-27，本地验证）
+
+> 编号说明：本项最初误记为 CONSOLE-26，与既有「CONSOLE-26 · 刷新恢复登录与令牌维护」冲突；2026-12-27 台账复核改为 CONSOLE-34，04 提交 `75da43f` 的提交说明与 CORE `docs/console-ui.md` 的旧标题仍保留原编号，CORE `docs/console-ui.md` 标题已由 CORE `7375bda` 同步为 CONSOLE-34。
 
 按用户要求从布局结构、信息层级、导航与操作入口、间距对齐、字体配色一致性、屏幕适配与版本号展示六个方向复核 CORE 管理台（Vue 3 + Naive UI），在不改 API、权限、轮询、确认流程与业务字段的前提下完成本轮界面调整。要点、理由与延后项写进 `nexus-core/docs/console-ui.md` 的同名章节：
 
@@ -2191,3 +2310,15 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - **有意不改/延后**：登录页/按钮/状态提示/表格卡片化/焦点环等前序 CONSOLE-15/21–25 已收口，不重复改；`App.vue` 898 行单壳拆分属架构项；`/api/v1/status` 增 CORE 服务端版本需 Maven build-info/接口调整，本轮只展示管理台构建版本；设备单卡宽网格留白保留。
 - 验证：`npm --prefix frontend run check`（vue-tsc + 83 token）与 `npm --prefix frontend run build`（入口 295.72 kB / gzip 78.83 kB）通过；实际 Vue 构建产物 + `overview_ui_fixture.py` 环回夹具 + 本地 headless Chrome（`playwright-core`）核对：版本文案、侧栏折叠短版本（35px 宽、距退出按钮 8px）、选中条 3×18px、暗色主题、390px 手机、十二页在 1440/921/920/800/761 逐页切换均无横向溢出、`≤920px` 两个元素 `display:none`。截图在 `/tmp/uishots/v2-*.png`（未入库）。
 - 边界：04 仓 `ego-browser` 系列脚本本轮因环境报 “ego-browser blocks CDP access to all extensions by default” 未跑通（改前基线同样失败），上述证据来自独立 `playwright-core` 脚本，**不能替代**跨仓浏览器回归、`tools/run_local.py build` 全量、远程 CI 与生产部署；本轮未改 Java、数据库、Broker 或设备。CORE 提交 `d01cf06` 已推送 `codex/core-baseline`（`git ls-remote` 一致）。
+
+## REG-04 · 需求与台账复核与导航收口（2026-12-27，仅文档）
+
+按管理台 UI 复核的同一标准复核本页（复核前 2193 行 / 约 495 KB），解决“状态总览停在 2026-11-20、条目区无导航、旧措辞与后续推送矛盾”三类问题：
+
+- **信息层级与导航**：页首新增「怎么读本页」五步导航与当前版本/线上基线（04 `0.4.0-dev`、生产 CORE `48d8d29` / `acc06-48d8d29` / V29、管理台 UI `d01cf06` 未发布）；新增「条目索引」按管理台/固件/运维/架构四组链接 119 个条目标题；条目区统一 `##` 标题层级（DEVICE-FILTER-01、ALERT-CONFIG-01、TREND-REASON-01、AUDIT-PAGE-01 由 `###` 提升）；「本轮交付记录」改名「交付记录」并标明时段。
+- **状态一致性**：台账表补 49 行缺失工作项（2026-11-19 起的设备卡片与告警钻取、ACC-01 G0–G6、INT-01-S1–S6、GAME/PET、ACC-05、APPEAR-E2E、API-ERRCODE、ARCH-REFACTOR-01、HIL-PREP、WIRING、CORE-DEPLOY-06、INPUT-JOY、CONSOLE-34、REG-04），ACC-01/ACC-02 行更新后续进展；删除与 2026-12-27 线上状态矛盾的旧基线段；表头说明列语义与“见文末”的指向。
+- **矛盾与重复**：删除重复且被截断的 `ARCH-REFACTOR-01 · 架构级重构设计方案` 标题；ARCH 各条目边界里的“未提交/未推送”与紧随的推送记录矛盾，统一改为“（推送见下）”并补首批 `d67d4f5`/CORE `48d8d29` 的推送行；新增「本页维护约定」（表为准、追加条目、推送后删矛盾措辞、编号唯一、标题层级统一）。
+- **编号与跨文档**：本轮管理台 UI 收口原误记为 CONSOLE-26（与既有「刷新恢复登录与令牌维护」重名），改为 CONSOLE-34 并在 04 条目与 CORE `docs/console-ui.md` 标题同步（04 提交 `75da43f` 的提交说明保留旧编号）；根 README 顶部过期状态句（“04 暂未烧录”）同步更新。
+- **复核方式**：脚本比对条目编号与台账表（160 行、无重复 ID、标题编号全部有对应行）、校验 165 个相对文件链接与 123 个页内锚点全部可解析、`git diff --check` 通过；仅文档与索引，不改业务代码、契约或运行配置。
+
+推送：CORE `7375bda`（`docs/console-ui.md` 编号修订）已推送 `codex/core-baseline` 并核对远端；04 本项随本轮文档提交推送 `origin/main`（哈希见 `git log` 与本轮交付说明）。
