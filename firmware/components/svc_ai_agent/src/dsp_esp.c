@@ -14,7 +14,8 @@ static void algorithms_close(dsp_state_t *s)
 {if(s->ns)ns_destroy(s->ns);if(s->aec)aec_destroy(s->aec);s->ns=NULL;s->aec=NULL;}
 static bool algorithms_open(pet_ai_dsp_t *d,dsp_state_t *s)
 {
-    s->ns=ns_create(20);if(!s->ns)return false;
+    /* esp-sr 2.5.x 的 esp_ns.c 断言 frame_length_ms==10（仅 10ms 帧）；320 样本的 20ms 帧分两段 160 样本处理。 */
+    s->ns=ns_create(10);if(!s->ns)return false;
     if(d->request_aec) {
         s->aec=aec_create(16000,4,1,AEC_MODE_SR_LOW_COST);
         if(s->aec&&aec_get_chunksize(s->aec)!=320){aec_destroy(s->aec);s->aec=NULL;}
@@ -59,7 +60,9 @@ static pet_ai_port_result_t process(void *context,const int16_t *pcm,size_t samp
     bool reference=s->aec&&s->reference_ready&&now>=s->reference_ms&&now-s->reference_ms<=20;
     if(reference)aec_process(s->aec,s->mic,s->reference,s->stage);
     else {memcpy(s->stage,s->mic,sizeof(s->stage));if(d->request_aec)++s->status.missing_reference;}
-    ns_process(s->ns,s->stage,s->output);memcpy(out,s->output,sizeof(s->output));
+    ns_process(s->ns,s->stage,s->output);
+    ns_process(s->ns,s->stage+160,s->output+160);
+    memcpy(out,s->output,sizeof(s->output));
     s->status.aec_active=reference;s->status.half_duplex_fallback=!reference;++s->status.frames;
     s->reference_ready=false;memset(s->mic,0,sizeof(s->mic));memset(s->reference,0,sizeof(s->reference));
     memset(s->stage,0,sizeof(s->stage));memset(s->output,0,sizeof(s->output));return PET_AI_PORT_OK;

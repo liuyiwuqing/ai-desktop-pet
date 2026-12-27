@@ -9,8 +9,8 @@
 static unsigned ns_live,aec_live,aec_frames;
 void *heap_caps_aligned_alloc(size_t a,size_t n,unsigned caps) {(void)caps;void *p=NULL;return posix_memalign(&p,a,n)?NULL:p;}
 void heap_caps_free(void *p){free(p);}
-ns_handle_t ns_create(int ms){assert(ms==20);++ns_live;return malloc(1);}
-void ns_process(ns_handle_t h,int16_t *in,int16_t *out){assert(h);memcpy(out,in,640);}
+ns_handle_t ns_create(int ms){assert(ms==10);++ns_live;return malloc(1);}
+void ns_process(ns_handle_t h,int16_t *in,int16_t *out){assert(h);memcpy(out,in,320);}
 void ns_destroy(ns_handle_t h){if(h){--ns_live;free(h);}}
 aec_handle_t *aec_create(int rate,int length,int channels,aec_mode_t mode)
 {assert(rate==16000&&length==4&&channels==1&&mode==AEC_MODE_SR_LOW_COST);++aec_live;return calloc(1,sizeof(aec_handle_t));}
