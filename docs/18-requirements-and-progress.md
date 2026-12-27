@@ -2149,7 +2149,7 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
   2. 用户确认三键与摇杆**均未物理接线**，所以 W2 HIL 逐项验收尚未开始；本项只完成固件、配置与设备可维护性准备。
   3. HIL 固件未启用 ESP-SR/WakeNet/DSP，`HOME` 的 C 短按「开始对话」与静音的用户可见反馈可测，但 AI 对话/TTS 播放场景（C 短按=打断/重播等）的真实语音链路不能在该固件验证，需先解决 full 预设内部 RAM 问题或另出仅含语音的构建。
   4. `/tmp/hil.defaults` 只在本次会话临时目录，其内容已完整记于此条目，换机器需按上面的键值重建。
-- 推送：见文末推送记录。
+- 推送：已随 04 提交 `c909fef` 推到 `origin/main`（`867e1d0..c909fef`，`git ls-remote origin main` 与本地一致）；代码修复在 `49cf0d3`，本项不涉及 CORE 仓改动；远程 CI 未另行等待与核对。
 
 ## WIRING-01 · 整机接线方案文档（2026-12-27）
 
@@ -2165,4 +2165,6 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 导入与部署：`docker save | ssh nexus-prod docker load` 26 秒，服务端 tag `acc06-48d8d29`，并给旧镜像补打 `acc05-2855fd4` 恢复回滚路径；数据库备份 `nexus-acc06-before-20261227T091137Z.dump`（118,127 B，SHA-256 `e934286a…`，`pg_restore -l` 可读）与编排备份 `docker-compose.yml.bak-acc06-20261227`；编排只改 `image` 一行（`c3c0f6e7…` → `a868aef5…`），`compose config --quiet` 通过；`09:11:53Z` 重建、`09:11:56Z` 启动、`09:12:12Z` healthy（约 19 秒），Flyway `No migration necessary`（V29）。
 - 验收：容器 `65534:65534`/只读/1 GiB/`CapDrop=[ALL]`、`RestartCount=0`；`https://pet.muyin.site/` 200、无令牌 `/api/v1/session` 与 `/api/v1/devices` 401、前端入口 `index-B6SjEAb6.js` → `index-5TFfPtLC.js`；**在网固件遥测恢复入库**：升级前旧版每 30 秒以 `MQTT input rejected: IllegalArgumentException` 整条拒绝（10 分钟 20 条，样本停在 2026-12-26 14:02:27Z / 176 条），升级后日志 `telemetry accepted with unknown fields: device=dodo-1 fields=[displayFrames, displayFailed]`，样本 176 → 179、`max(observed_at)` 到 09:13:00Z、`device_config_audit` 增 3 条 `actor=core,event=unknown_fields`，近 5 分钟 `MQTT input rejected`/`ERROR` 均 0；`dodo-1` 在线。
 - 边界：未改共享 schema，`displayFrames`/`displayFailed` 仍为未知键不落库（是否纳入契约待定）；`rejected` 日志的 `reasonCode+topic+digest` 无真实拒绝样本可验；未重跑全量测试、24 小时观测与浏览器界面回归；首次发布失败为 Maven Central 429 瞬时限流。回滚：`image` 改回 `acc05-2855fd4` 重建即可，无数据回退。
-- 推送：见文末推送记录。
+- 推送：已随 04 提交 `c909fef` 推到 `origin/main`（`867e1d0..c909fef`，`git ls-remote origin main` 与本地一致）；代码修复在 `49cf0d3`，本项不涉及 CORE 仓改动；远程 CI 未另行等待与核对。
+
+推送记录（2026-12-27，04 仓）：`49cf0d3`（esp-sr NS 帧长断言修复）与 `c909fef`（ACC-06 管理台升级记录、HIL 准备、整机接线方案）已推到 `origin/main`，`git ls-remote origin main` 为 `c909fefe88ab5a84c06ea445fa7a3645e7e54a9b`。CORE 仓本次无新提交（发布对象为已推送的 `48d8d29`）。远程 CI 未等待核对；生产部署证据见 `docs/29` §23。
