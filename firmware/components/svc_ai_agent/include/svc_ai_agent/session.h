@@ -71,6 +71,11 @@ typedef struct {
 typedef struct {
     uint16_t energy_on_rms;  /* 默认 800；仅桌面/半双工回退起点，实机需校准。 */
     uint16_t energy_off_rms; /* 默认 400；必须小于 on，避免门槛附近反复翻转。 */
+    /* 0 表示沿用编译期默认（min_speech/end_silence=300ms；start_ignore=0）。
+     * 仅能量回退模式使用：抑制按键/上电瞬态被误判成一句话（见 ai_agent.c 配置）。 */
+    uint16_t min_speech_ms;
+    uint16_t end_silence_ms;
+    uint16_t start_ignore_ms; /* 非 PTT 会话开始后忽略 VAD/转发的时长（丢 0.25s 防开机瞬态）。 */
     uint16_t conversation_window_ms; /* 0 禁用连续对话；启用时回复播完后保持该窗口等待续轮。 */
     uint8_t conversation_max_rounds; /* 会话内最多轮次（每完成一次播报计 1）；0 视为无效配置。 */
 } pet_ai_session_config_t;

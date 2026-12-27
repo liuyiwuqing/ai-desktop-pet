@@ -43,11 +43,24 @@ static void state(pet_ai_session_t *session, pet_ai_state_t value, pet_ai_reason
     step->view = session->view;
 }
 
+static uint16_t min_speech(const pet_ai_session_t *session, pet_ai_reason_t reason)
+{
+    /* PTT 松开仍是人工结束，沿用 300 ms 防误触；自然模式下用配置阈值过滤抖动。 */
+    if (reason == PET_AI_REASON_RELEASE || session->config.min_speech_ms == 0)
+        return PET_AI_MIN_SPEECH_MS;
+    return session->config.min_speech_ms;
+}
+
+static uint16_t end_silence(const pet_ai_session_t *session)
+{
+    return session->config.end_silence_ms ? session->config.end_silence_ms : PET_AI_END_SILENCE_MS;
+}
+
 static void finish_input(pet_ai_session_t *session, pet_ai_reason_t reason,
                           uint64_t now, pet_ai_step_t *step)
 {
     step->actions |= PET_AI_ACTION_STOP_CAPTURE;
-    if (session->view.speech_ms >= PET_AI_MIN_SPEECH_MS) {
+    if (session->view.speech_ms >= min_speech(session, reason)) {
         step->actions |= PET_AI_ACTION_END_INPUT;
         state(session, PET_AI_THINKING, reason, now, step);
     } else {
@@ -260,6 +273,18 @@ pet_ai_result_t pet_ai_session_audio(pet_ai_session_t *session,
         session->last_now_ms = input->now_ms;
         return PET_AI_OK;
     }
+    /* 能量回退模式：自然模式起手先丢弃一小段瞬态（按键/上电噪声），
+     * 不参与 VAD 累计也不转发；PTT 仍从第一帧开始。 */
+    if (session->view.state == PET_AI_LISTENING && !session->view.push_to_talk &&
+        session->config.start_ignore_ms > 0 &&
+        input->now_ms - session->listen_start_ms < session->config.start_ignore_ms) {
+        session->view.speech_ms = session->view.silence_ms = 0;
+        session->energy_speech = false;
+        session->last_now_ms = session->last_frame_ms = input->now_ms;
+        step->actions = 0;
+        step->view = session->view;
+        return PET_AI_OK;
+    }
     if (session->view.state == PET_AI_LISTENING &&
         input->now_ms - session->listen_start_ms > PET_AI_MAX_LISTEN_MS) {
         finish_input(session, PET_AI_REASON_LIMIT, input->now_ms, step);
@@ -277,8 +302,9 @@ pet_ai_result_t pet_ai_session_audio(pet_ai_session_t *session,
         session->view.silence_ms = 0;
     } else {
         session->view.silence_ms += PET_AUDIO_FRAME_MS;
-        if (session->view.silence_ms >= PET_AI_END_SILENCE_MS &&
-            session->view.speech_ms < PET_AI_MIN_SPEECH_MS) session->view.speech_ms = 0;
+        if (session->view.silence_ms >= end_silence(session) &&
+            session->view.speech_ms < min_speech(session, PET_AI_REASON_SILENCE))
+            session->view.speech_ms = 0;
     }
     session->view.level_pct = level.level_pct;
     if (session->view.state == PET_AI_CONVERSATION) {
@@ -301,8 +327,9 @@ pet_ai_result_t pet_ai_session_audio(pet_ai_session_t *session,
     step->actions = PET_AI_ACTION_FORWARD_PCM;
     if (input->now_ms - session->listen_start_ms >= PET_AI_MAX_LISTEN_MS) {
         finish_input(session, PET_AI_REASON_LIMIT, input->now_ms, step);
-    } else if (!session->view.push_to_talk && session->view.speech_ms >= PET_AI_MIN_SPEECH_MS &&
-        session->view.silence_ms >= PET_AI_END_SILENCE_MS) {
+    } else if (!session->view.push_to_talk &&
+        session->view.speech_ms >= min_speech(session, PET_AI_REASON_SILENCE) &&
+        session->view.silence_ms >= end_silence(session)) {
         finish_input(session, PET_AI_REASON_SILENCE, input->now_ms, step);
     }
     session->last_now_ms = session->last_frame_ms = input->now_ms;

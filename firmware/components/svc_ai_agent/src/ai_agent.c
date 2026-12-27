@@ -572,8 +572,15 @@ static void agent_task(void *context)
     };
     pet_ai_session_config_t session_config = {0};
     if (owner->config.conversation) {
+        /* 无 VAD 模型的能量回退模式容错更宽松：忽略起手 250 ms 瞬态，
+         * 至少累计 600 ms 有效人声才允许按静音收尾，静音 500 ms 才收尾；
+         * 有模型 VAD 时保持原有 300/300 默认。 */
+        const bool energy_only = owner->config.frontend.classify_vad == NULL;
         session_config = (pet_ai_session_config_t){
             .energy_on_rms = 800, .energy_off_rms = 400,
+            .min_speech_ms = energy_only ? 600 : 0,
+            .end_silence_ms = energy_only ? 500 : 0,
+            .start_ignore_ms = energy_only ? 250 : 0,
             .conversation_window_ms = PET_AI_CONV_WINDOW_MS,
             .conversation_max_rounds = PET_AI_CONV_MAX_ROUNDS,
         };
