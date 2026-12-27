@@ -1387,3 +1387,24 @@ docker run --rm --user 0:0 \
 - 首次发布运行 `52083385867` 因 Maven Central 429 失败，属外部瞬时限流，重跑成功；该失败记录保留在 GitHub 历史中。
 
 回滚：编排 `image` 改回 `ghcr.io/liuyiwuqing/nexus-core:acc05-2855fd4`（该 tag 已补打到旧镜像 `3b9c8fd547b3`），`up -d --no-deps --force-recreate core`；无迁移与数据回退；必要时按 §11.3 用上述 dump 恢复。
+
+## 24. ACC-07 变更记录：管理台 UI 收口上线（CORE `6de8534`，2026-12-27）
+
+用户要求提交待办代码、发布新版本并更新线上。CORE 基线 `6de8534b8e8b50d443c8955cce36097114b64caa` 含 CONSOLE-34 管理台 UI（版本号、761–920px 顶栏适配、侧栏层级，`d01cf06`）及后续文档/测试/CI 提交；本次无数据库迁移、无 Broker 改动、无业务接口变更。
+
+| 项 | 值 |
+| --- | --- |
+| 发布工作流 | `publish-images.yml` 运行 [52126917386](https://github.com/liuyiwuqing/nexus-core/actions/runs/52126917386) `success`：validate 的 `docker-compose` 与 `maven-verify`（201 项 0 失败、6 跳过）均 success；publish core/init 双架构；verify-published 通过 |
+| CORE 镜像 | `ghcr.io/liuyiwuqing/nexus-core:sha-6de8534b8e8b50d443c8955cce36097114b64caa`，digest `sha256:578065e89fb353b5aa3038adb3be1a12d109c9183b1415625b7a6386b6d8a673`；本机 amd64 拉取后 `docker save \| ssh` 导入成功，镜像 ID `sha256:6d35320f00203cec40150a3ffea7e9207c0f99770be7ece84b8712d6dba81db9`（313,762,266 B），服务端打标 `ghcr.io/liuyiwuqing/nexus-core:acc07-6de8534`，revision 标签 `6de8534b…` |
+| 备份 | 数据库 dump `/home/nexus-deploy/nexus-backups/nexus-acc07-before-20261227T151243Z.dump`，135,756 B，SHA-256 `b20d91cc2371a58f53eeb5d11770b152fa737120d5a5dd92a213c9368c63699a`，`pg_restore -l` 可读；编排备份 `docker-compose.yml.bak-acc07-20261227`（sha256 `a868aef5…`，与 ACC-06 上线后一致） |
+| 编排 | 仅 `core.image` 一行 `acc06-48d8d29` → `acc07-6de8534`，新文件 sha256 `720f8ecd78f4e36ad1463f9b8f46423d79998adac9b7a9fcdaf0887aa0ce581f`；`docker compose config --quiet` 退出 0 |
+| 重建 | `15:13:12Z` 开始 → `15:13:26Z` 新容器启动；`--no-deps --force-recreate core`，postgres/mqtt 未触碰 |
+
+部署后实测：
+
+- 容器 `Image=ghcr.io/liuyiwuqing/nexus-core:acc07-6de8534`、`ImageID=sha256:6d35320f…`、`StartedAt=2026-12-27T15:13:26Z`、`RestartCount=0`、`healthy`。
+- 启动日志：`Successfully validated 29 migrations`、`No migration necessary`（仍 V29）、`Started NexusCore in 15.156 seconds`；近 5 分钟 `ERROR`/`Exception` 行数为 0。
+- 站点：`https://pet.muyin.site/` 200；无令牌 `/api/v1/session`、`/api/v1/devices` 均 401；前端入口由 `index-5TFfPtLC.js` 更新为 `index-Crff7Rd1.js`（295,729 B，含 `sidebar-version`/`login-version`/`管理台 v`）。
+- 设备遥测：`dodo-1` 遥测被接受并记 `unknown_fields`（`voiceDiag, displayFrames, displayFailed, keyDiag`）；`device_telemetry_samples` 计 821 条（`max observed_at 15:13:46Z`），`device_config_audit` 近 10 分钟 21 条 `unknown_fields`（detail `telemetry:voiceDiag,displayFrames,displayFailed,keyDiag`）。
+
+边界：未做生产浏览器逐页回归（仅 HTTP/资源/日志/数据库探针）；未发送真实消息或设备控制命令；未知字段仍未纳入共享 schema（`displayFrames/displayFailed` 与 HIL 诊断字段 `keyDiag/voiceDiag` 只容忍不落库）；回滚改回 `image` `acc06-48d8d29` 即可（server 仍保留该 tag 与 ACC-06 备份）。

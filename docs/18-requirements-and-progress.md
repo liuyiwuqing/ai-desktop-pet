@@ -10,7 +10,7 @@
 4. [每项工作必须闭环](#每项工作必须闭环)：交付约定，末尾附本页维护约定。
 5. [交付记录](#交付记录)：2026-11-13 至 2026-11-20 按时间顺序的流水；此后的工作项以编号条目记录，最新条目追加在文末。
 
-**当前版本与线上基线（2026-12-27）**：04 `0.4.0-dev`、CORE `0.1.0-SNAPSHOT`，均为开发版本。目标机 `nexus-production` 已升级到 CORE `48d8d29`（本地 tag `acc06-48d8d29`，Flyway 最高 V29；2026-12-27 healthy、`RestartCount=0`、`dodo-1` 在线、在网遥测恢复入库，见 CORE-DEPLOY-06）；本轮管理台 UI 收口 `d01cf06`（CONSOLE-34）**尚未发布到生产**，线上前端入口仍为 `index-5TFfPtLC.js`。生产消息、浏览器角色页、24 小时观测结论与整机验收仍以对应条目为准。误回退的 22 文件已恢复、覆盖来源未查明，见 [17](17-voice-bridge-regression.md)，不把恢复成功写成原因调查完成。
+**当前版本与线上基线（2026-12-27）**：04 `0.4.0-dev`、CORE `0.1.0-SNAPSHOT`，均为开发版本。目标机 `nexus-production` 已升级到 CORE `6de8534`（服务端 tag `acc07-6de8534`，含管理台 UI 收口 `d01cf06`（CONSOLE-34）；Flyway 最高 V29；2026-12-27 15:13Z healthy、`RestartCount=0`，线上前端入口 `index-Crff7Rd1.js`，见 CORE-DEPLOY-07）；此前的 `48d8d29`（`acc06-48d8d29`）保留为回滚 tag。生产消息、浏览器角色页、24 小时观测结论与整机验收仍以对应条目为准。误回退的 22 文件已恢复、覆盖来源未查明，见 [17](17-voice-bridge-regression.md)，不把恢复成功写成原因调查完成。
 
 > 读法约定：条目中的“本地验证 / 未实机 / 未部署”只描述当时证据边界，不代表当前状态；与台账表冲突时以台账表为准。除标明外，条目记录的是一次交付当时的事实，后续进展由台账表或更新条目承接。
 
@@ -201,7 +201,9 @@
 | CI-03 | 本地补跑管理台浏览器夹具与 CORE 完整套件 | 本机通过/有遗留：CORE `mvn verify` 201 项 0 失败/0 错误/6 跳过（BUILD SUCCESS，含前端 check/build）；24 个浏览器夹具脚本实跑，20 个通过合计 1,052 条（templates/events 需复跑），3 个因夹具陈旧始终失败（console_forms 旧时长标签、console_states 伙伴刷新、console_theme 概览原生统计按钮/伙伴 h1），automation_edit 功能通过仅单标签计数受环境绕行影响 | CORE verify 已在 CI-04 加入远程 CI；浏览器夹具仍不在远程 CI 内（依赖 WorkBuddy ego-browser harness 与双私有仓）；陈旧夹具待单独更新；templates/events 有偶发竞态 |
 | CI-04 | CORE 完整 verify 加入远程 CI | 远程通过：CORE workflow 新增独立 `maven-verify` job（Temurin 21 + Node 24，前端 check/build + `mvn verify`，上传 surefire 报告）；`76ce381` 将 `mac-bridge/bridge.py` 快照内置 `src/test/resources/bridge-fixture/`（支持 `NEXUS_BRIDGE_SCRIPT` 覆盖），CI 真跑 `InboxFlowTest`；运行 [52125015813](https://github.com/liuyiwuqing/nexus-core/actions/runs/52125015813) 两 job success，`maven-verify` 3m40s、201 项 0 失败/0 错误/6 跳过，`InboxFlowTest` 17 项 0 跳过 | 仍不覆盖管理台浏览器夹具（WorkBuddy harness/双私有仓）、真实设备与生产部署；bridge 夹具需与独立 `mac-bridge` 变更同步 |
 | BRIDGE-SYNC-01 | bridge 测试夹具同步进 mac-bridge 独立工程 | 本机已验证：mac-bridge 内新增 `fixtures/core-bridge-fixture/bridge.py` 镜像（与 `bridge.py`、CORE 夹具逐字节一致，SHA-256 `133b6b4b…`）+ README，新增 `tests/test_fixture_sync.py` 防漂移并补 README；`python3 -m unittest discover -s tests -v` 4 项通过；随后初始化独立 Git 仓库（`main`）并完成根提交 `425ab30`（7 文件） | `mac-bridge` 无远程，未推送；CORE 侧未改 |
-| CONSOLE-34 | 管理台 UI 收口：版本号、响应式顶栏与侧栏层级 | 本地已验证：版本号由构建期 `package.json` 注入（侧栏底部/登录卡片）；修复 761–920px 顶栏溢出（≤920px 隐藏连接文字与角色胶囊、设备视图 128px）；侧栏三组分隔线与当前项定位条；`npm run check`（83 token）/build 通过，真实构建产物 + 环回夹具 15 档宽度与十二页无横向溢出；CORE `d01cf06` 已推送 | 尚未发布到生产（线上入口仍 `index-5TFfPtLC.js`）；04 `ego-browser` 套件因环境未跑通；未改 API/权限/字段。编号原误记为 CONSOLE-26，已改为 CONSOLE-34 |
+| HIL-VOICE-01 | 能量回退语音容错与 HIL 诊断字段提交 | 已提交并推送：`9a99e48`（`session.h/ai_agent.c/ai_session.c` 新增 `min_speech_ms/end_silence_ms/start_ignore_ms`，无 VAD 模式 600/500/250 ms，PTT 与有模型 VAD 保持默认）；`9fa53c3`（`api.h/ui_service.c/app_diagnostics.c` 打包 `keyDiag`/`voiceDiag` 遥测观测字段）；本机 `test_host.sh` exit 0；远程 CI [52126831121](https://github.com/liuyiwuqing/ai-desktop-pet/actions/runs/52126831121) 8 job success | 语音容错尚待用户实机复测确认；诊断字段使在网遥测新增 2 个 unknown fields（CORE 容忍并审计，未入共享 schema）；未重新烧录设备 |
+| CORE-DEPLOY-07 | 发布 CORE 6de8534 并更新线上（ACC-07） | 已上线：发布运行 [52126917386](https://github.com/liuyiwuqing/nexus-core/actions/runs/52126917386) 全绿（validate 两 job、双架构 publish、verify-published），digest `sha256:578065e8…`，离线导入打标 `acc07-6de8534`；数据库备份 `nexus-acc07-before-20261227T151243Z.dump`（135,756 B）、编排备份后仅改 `image` 一行；`15:13:26Z` 新容器启动 healthy、`RestartCount=0`、V29 无需迁移；首页 200/无令牌 401、入口 `index-Crff7Rd1.js`、遥测样本 821 且 `dodo-1` 遥测被接受、ERROR 0 | 未做生产浏览器逐页回归与真实消息/设备控制；未知字段仍未入共享 schema；回滚改回 `acc06-48d8d29`；记录见 [29 §24](29-acc01-production-deployment-plan.md) |
+| CONSOLE-34 | 管理台 UI 收口：版本号、响应式顶栏与侧栏层级 | 本地已验证：版本号由构建期 `package.json` 注入（侧栏底部/登录卡片）；修复 761–920px 顶栏溢出（≤920px 隐藏连接文字与角色胶囊、设备视图 128px）；侧栏三组分隔线与当前项定位条；`npm run check`（83 token）/build 通过，真实构建产物 + 环回夹具 15 档宽度与十二页无横向溢出；CORE `d01cf06` 已推送 | 已随 CORE-DEPLOY-07 发布上线（线上入口 `index-Crff7Rd1.js`）；04 `ego-browser` 套件因环境未跑通；未改 API/权限/字段。编号原误记为 CONSOLE-26，已改为 CONSOLE-34 |
 
 ## 每项工作必须闭环
 
@@ -252,6 +254,7 @@
   [PET-CONSOLE-01](#pet-console-01--伙伴空间与装扮预览2026-11-24) · [HIL-PREP-01](#hil-prep-01--esp-sr-255-ns-帧长断言修复与-hil-固件准备2026-12-27本地--实机启动验证) · [WIRING-01](#wiring-01--整机接线方案文档2026-12-27)
   [INPUT-JOY-01](#input-joy-01--摇杆中键确认长按返回上下选择左右切页2026-12-27本地--烧录验证) · [CI-02](#ci-02--远程-ci-复核与-full-预设主机检查修复2026-12-27远程通过) · [CI-03](#ci-03--本地补跑管理台浏览器夹具与-core-完整套件2026-12-27本机)
   [CI-04](#ci-04--core-完整-verify-加入远程-ci2026-12-27远程通过) · [BRIDGE-SYNC-01](#bridge-sync-01--bridge-测试夹具同步进-mac-bridge-独立工程2026-12-27本机)
+  [HIL-VOICE-01](#hil-voice-01--能量回退语音容错与-hil-诊断字段提交2026-12-27已推送)
 - **生产部署与运维**
   [ACC-01-PLAN-01](#acc-01-plan-01--生产部署与数据库迁移执行计划2026-11-2004-ba8618e) · [ACC-01-G0-01](#acc-01-g0-01--发布-acc-01-部署镜像2026-11-23core-d2711f7--04-cdfb555)
   [ACC-01-G1-01](#acc-01-g1-01--目标机只读盘点2026-11-23ssh-nexus-deploy) · [ACC-01-G2-01](#acc-01-g2-01--备份与隔离恢复2026-11-23) · [ACC-01-G4-01](#acc-01-g4-01--离线导入与生产升级2026-11-23)
@@ -261,7 +264,7 @@
   [OBSERVE-REPORT-01](#observe-report-01--acc-01-二十四小时观测回填结论2026-11-24) · [OBSERVE-SCRIPTS-01](#observe-scripts-01--观测脚本纳入版本控制2026-11-24)
   [OPS-ARCHIVE-01](#ops-archive-01--清理离线归档并修回滚点2026-11-24用户授权) · [ACC-05-01](#acc-05-01--线上复核固件烧录与成长伙伴同步修复2026-11-24已烧录)
   [APPEAR-E2E-01](#appear-e2e-01--换装端到端跑通core-下发--设备-ack--applied2026-11-24已通过) · [API-ERRCODE-01](#api-errcode-01--修复-400-原因码丢失并重新发布2026-11-24已上线)
-  [CORE-DEPLOY-06](#core-deploy-06--后台管理系统更新到-core-48d8d292026-12-27已部署)
+  [CORE-DEPLOY-06](#core-deploy-06--后台管理系统更新到-core-48d8d292026-12-27已部署) · [CORE-DEPLOY-07](#core-deploy-07--发布-core-6de8534-并更新线上2026-12-27acc-07)
 - **架构重构（ARCH-REFACTOR-01 切片）**
   [ARCH-REFACTOR-01 架构级重构设计方案](#arch-refactor-01--架构级重构设计方案2026-12-26仅文档) · [ARCH-REFACTOR-01 W0/W1 首批代码实施](#arch-refactor-01--w0w1-首批代码实施2026-12-26本地验证未实机)
   [ARCH-REFACTOR-01 W0 基线工具与采集器版本化](#arch-refactor-01--w0-基线工具与采集器版本化2026-12-26本地验证) · [ARCH-REFACTOR-01 W1/O3 消息写放大 A 方案](#arch-refactor-01--w1o3-消息写放大-a-方案2026-12-26本地验证)
@@ -2368,3 +2371,20 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 新增 `mac-bridge/tests/test_fixture_sync.py`：校验 `bridge.py` = 镜像 = 镜像 README 哈希，并在同级 `nexus-core` 存在时校验 CORE 快照及其 README 哈希一致；`mac-bridge/README.md` 增加「测试夹具同步」节。
 - 验证：`cd mac-bridge && python3 -m unittest discover -s tests -v` → 4 项全部通过（原 2 项 bridge 契约 + 新 2 项夹具同步）；本地 `bridge.py`/镜像/CORE 快照三方 `shasum -a 256` 均为 `133b6b4b4088d906eb5501c8ed5e4f8e4433ee872477e0cdf94ff16486655eb2`。
 - 独立仓库：按用户要求执行 `git init -b main`，完成根提交 `425ab30`（`chore: 初始化 mac-bridge 独立仓库（Bridge 0.1 与 CORE 夹具镜像）`，7 文件、663 行：`.gitignore`、`README.md`、`bridge.py`、`fixtures/core-bridge-fixture/{README.md,bridge.py}`、`tests/{test_bridge.py,test_fixture_sync.py}`）；`__pycache__`/`data/` 由 `.gitignore` 排除，工作区干净。未配置远程，故**未推送**。CORE 侧未改动（保持 `76ce381` 的夹具与 README）。
+
+## HIL-VOICE-01 · 能量回退语音容错与 HIL 诊断字段提交（2026-12-27，已推送）
+
+用户要求把待提交代码全部提交推送。两笔提交：
+
+- `9a99e48` `feat(ai): 无 VAD 能量回退收音容错`：`pet_ai_session_config_t` 新增 `min_speech_ms/end_silence_ms/start_ignore_ms`（0 沿用 300/300/0 默认）；`ai_agent.c` 仅在连续对话且无模型 VAD 时配置 600/500/250 ms；`ai_session.c` 的 `finish_input` 用 `min_speech()`（PTT 松开仍 300 ms）、静音判定用 `end_silence()`、`pet_ai_session_audio` 在自然模式起手丢弃 `start_ignore_ms` 内帧。本机 `bash tools/ci/test_host.sh` exit 0（17 项 OK）。
+- `9fa53c3` `feat(diag): HIL 遥测打包字段 keyDiag 与 voiceDiag`：`pet_ui_metrics_t` 增输入电平/按下沿与语音视图观测字段，`ui_service.c` 只读采集，`app_diagnostics.c` 将其打包为 `keyDiag`（9 元组）与 `voiceDiag`（17 元组，仅 WSS 编译）。
+- 顺手还原两处无关空行改动（`recovery_engine.h`、`test_message_store.c`）；未跟踪的 `.openidea/` 与 `docs/32-...-deck/` 保持不入库。
+- 远程 CI：推送 `9fa53c3` 触发 [Software checks 52126831121](https://github.com/liuyiwuqing/ai-desktop-pet/actions/runs/52126831121) 8 个 job 全部 success（六固件预设 + 交付/桥接，full 的 Host/协议/DSP/LVGL 通过）。
+- 边界：语音容错参数待用户实机复测；诊断字段让在网遥测新增 `voiceDiag/keyDiag` 两个未知字段，当前 CORE 容忍并记 `device_config_audit`，未纳入共享 schema；设备未重新烧录（此前 HIL 固件已含相同逻辑）。
+
+## CORE-DEPLOY-07 · 发布 CORE 6de8534 并更新线上（2026-12-27，ACC-07）
+
+- 发布：`gh workflow run publish-images.yml --ref codex/core-baseline` 运行 [52126917386](https://github.com/liuyiwuqing/nexus-core/actions/runs/52126917386)（基线 `6de8534`）`success`：`validate / docker-compose`、`validate / maven-verify`、core/init 双架构 publish、`verify-published` 全绿；镜像 `ghcr.io/liuyiwuqing/nexus-core:sha-6de8534…`，digest `sha256:578065e89fb353b5aa3038adb3be1a12d109c9183b1415625b7a6386b6d8a673`。
+- 部署：本机 amd64 `docker pull`（临时 `DOCKER_CONFIG`，事后删除）后 `docker save | ssh nexus-prod docker load`，服务端标签 `ghcr.io/liuyiwuqing/nexus-core:acc07-6de8534`（镜像 ID `sha256:6d35320f…`，313,762,266 B）；备份 DB dump 135,756 B（SHA-256 `b20d91cc…`，`pg_restore -l` 可读）与编排（`docker-compose.yml.bak-acc07-20261227`），编排仅 `core.image` 一行由 `acc06-48d8d29` 改为 `acc07-6de8534`；`docker compose config --quiet` 通过后 `up -d --no-deps --force-recreate core`（`15:13:12Z`→`15:13:26Z`）。
+- 验收：容器 healthy、`RestartCount=0`、StartedAt `15:13:26Z`；Flyway `Successfully validated 29 migrations` / `No migration necessary`（V29）；`Started NexusCore in 15.156 s`；近 5 分钟 ERROR/Exception 0；`https://pet.muyin.site/` 200、无令牌 `/api/v1/session` 与 `/api/v1/devices` 均 401；前端入口 `index-Crff7Rd1.js`（295,729 B，含 `sidebar-version`/`login-version`/`管理台 v`）；`dodo-1` 遥测被接受（`unknown_fields: voiceDiag, displayFrames, displayFailed, keyDiag`），`device_telemetry_samples` 821 条、`device_config_audit` 近 10 分钟 21 条 `unknown_fields`。
+- 详细记录见 [29 §24](29-acc01-production-deployment-plan.md)；边界：未做生产浏览器逐页回归、未发真实消息/设备控制；未知字段仍未入共享 schema；回滚将 `image` 改回 `acc06-48d8d29`。
