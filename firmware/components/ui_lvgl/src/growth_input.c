@@ -101,31 +101,78 @@ bool pet_growth_input_menu_expired(pet_growth_input_t *p, uint32_t now)
     return true;
 }
 
+int pet_growth_input_back(pet_growth_input_t *p, uint32_t now)
+{
+    (void)now;
+    const bool cancel = p->holding || p->voice_active;
+    p->holding = p->press_voice = false;
+    p->armed = !p->raw;
+    if (p->menu) {
+        p->remembered[p->page]=p->selection;
+        if (p->page == PET_MENU_ROOT) p->menu = false;
+        p->page = PET_MENU_ROOT;
+        p->selection=p->remembered[PET_MENU_ROOT];
+    }
+    return cancel ? PET_GROWTH_INPUT_AI_CANCEL : -1;
+}
+
+static void select_available(pet_growth_input_t *p)
+{
+    const pet_menu_page_t *page = pet_menu_page(p->page);
+    unsigned guard = 0;
+    while (page && page->count > 0 && guard++ < page->count &&
+           !pet_growth_input_item_available(p, &page->items[p->selection]))
+        p->selection = (uint8_t)((p->selection + 1) % page->count);
+}
+
+int pet_growth_input_switch_page(pet_growth_input_t *p, bool forward, uint32_t now)
+{
+    if (!p || !p->menu) return -1;
+    if (p->page == PET_MENU_ROOT) {
+        /* ROOT 页本身就是分类列表：左右推等价上下移动分类选择。 */
+        pet_growth_input_move(p, !forward, now);
+        return -1;
+    }
+    const pet_menu_page_t *root = pet_menu_page(PET_MENU_ROOT);
+    if (!root) return -1;
+    uint8_t order[PET_MENU_PAGE_COUNT];
+    uint8_t count = 0;
+    for (unsigned i = 0; i < root->count && count < PET_MENU_PAGE_COUNT; ++i) {
+        const uint8_t target = root->items[i].page;
+        if (target != PET_MENU_NO_PAGE && page_available(p, target)) order[count++] = target;
+    }
+    if (!count) return -1;
+    int index = -1;
+    for (uint8_t i = 0; i < count; ++i)
+        if (order[i] == p->page) { index = (int)i; break; }
+    const unsigned next = index < 0 ? (forward ? 0u : (unsigned)count - 1u) :
+        (unsigned)((index + (forward ? 1 : (int)count - 1)) % (int)count);
+    p->remembered[p->page] = p->selection;
+    p->page = order[next];
+    p->selection = p->remembered[p->page];
+    select_available(p);
+    p->last_menu_ms = now;
+    return -1;
+}
+
 int pet_growth_input_navigate(pet_growth_input_t *p, pet_navigation_t direction,
                              bool blocked, uint32_t now)
 {
     if (blocked) return pet_growth_input_update(p, p->raw, true, now);
     if (direction == PET_NAV_LEFT) {
-        const bool cancel = p->holding || p->voice_active;
-        p->holding = p->press_voice = false;
-        p->armed = !p->raw;
-        if (p->menu) {
-            p->remembered[p->page]=p->selection;
-            if (p->page == PET_MENU_ROOT) p->menu = false;
-            p->page = PET_MENU_ROOT;
-            p->selection=p->remembered[PET_MENU_ROOT];
+        if (p->holding || p->voice_active) {
+            p->holding = p->press_voice = false;
+            p->armed = !p->raw;
+            return PET_GROWTH_INPUT_AI_CANCEL;
         }
-        return cancel ? PET_GROWTH_INPUT_AI_CANCEL : -1;
+        return p->menu ? pet_growth_input_switch_page(p, false, now) : -1;
     }
     if (p->raw || p->stable || p->holding) return -1;
-    if (!p->menu) {
-        if (direction == PET_NAV_RIGHT) pet_growth_input_open_menu(p, now);
-        return -1;
-    }
+    if (!p->menu) return -1;
     if (direction == PET_NAV_UP || direction == PET_NAV_DOWN)
         pet_growth_input_move(p, direction == PET_NAV_UP, now);
     else if (direction == PET_NAV_RIGHT)
-        return pet_growth_input_activate(p, now);
+        return pet_growth_input_switch_page(p, true, now);
     return -1;
 }
 

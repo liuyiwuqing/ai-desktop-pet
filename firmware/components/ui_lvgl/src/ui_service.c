@@ -691,8 +691,7 @@ static void key_dispatch(ui_context_t *ui, const pet_key_event_t *event, uint32_
     case PET_UI_ACTION_QUIT_MENU: {
         const bool quit = action == PET_UI_ACTION_QUIT_MENU;
         do {
-            const int cancelled =
-                pet_growth_input_navigate(&ui->growth_input, PET_NAV_LEFT, false, now);
+            const int cancelled = pet_growth_input_back(&ui->growth_input, now);
 #if PET_UI_AI
             if (cancelled == PET_GROWTH_INPUT_AI_CANCEL) ai_command(ui, cancelled);
 #endif
@@ -1127,9 +1126,23 @@ static void ui_task(void *arg)
             !ui->home_rendered || voice_inhibited || navigation_lost;
         const pet_navigation_t direction = pet_navigation_update(&ui->navigation_filter,
             &ui->navigation_sample, navigation_blocked, now_ms());
+        /* 摇杆中键独立于 BOOT：短按=确认/打开菜单，长按=返回/关闭（见 docs/27）。 */
+        pet_navigation_button_t nav_button = PET_NAV_BUTTON_NONE;
+        if (ui->navigation_available) {
+            bool nav_blocked = navigation_blocked || !ui->navigation_sample.valid;
+#if CONFIG_PET_MODULE_GROWTH_ENABLED
+            nav_blocked |= ui->space.page != PET_SPACE_CLOSED;
+#endif
+#if CONFIG_PET_MODULE_CLIMATE_ENABLED
+            nav_blocked |= climate_input;
+#endif
+            nav_button = pet_navigation_button_update(&ui->navigation_filter,
+                ui->navigation_sample.valid && ui->navigation_sample.pressed, nav_blocked, now_ms());
+        } else {
+            (void)pet_navigation_button_update(&ui->navigation_filter, false, true, now_ms());
+        }
         ui->growth_input.navigation_enabled = ui->navigation_available && ui->navigation_filter.armed;
-        const bool menu_pressed = pressed || (ui->growth_input.navigation_enabled &&
-            ui->navigation_sample.valid && ui->navigation_sample.pressed);
+        const bool menu_pressed = pressed;
         int selected = pet_growth_input_update(&ui->growth_input, menu_pressed,
             navigation_blocked
 #if CONFIG_PET_MODULE_GROWTH_ENABLED
@@ -1155,9 +1168,35 @@ static void ui_task(void *arg)
             }
         } else
 #endif
-        if (selected < 0 && direction != PET_NAV_NONE)
-            selected = pet_growth_input_navigate(&ui->growth_input, direction, navigation_blocked, now_ms());
-        if (menu_pressed || direction != PET_NAV_NONE || selected >= 0) screen_activity(ui);
+        if (selected < 0 && direction != PET_NAV_NONE) {
+            if (!ui->growth_input.menu && (direction == PET_NAV_LEFT || direction == PET_NAV_RIGHT)) {
+                /* 主页左右推：翻页/浏览未读（复用按键 B 的 PAGE_NEXT 入口）。 */
+                ui->presenter.browse_requested = true;
+            } else {
+                selected = pet_growth_input_navigate(&ui->growth_input, direction, navigation_blocked, now_ms());
+            }
+        }
+        if (nav_button == PET_NAV_BUTTON_SHORT) {
+            screen_activity(ui);
+            if (ui->growth_input.menu) {
+#if PET_UI_AI
+                if (pet_growth_input_selected_action(&ui->growth_input) == PET_GROWTH_MENU_AI_TALK)
+                    ai_start_session(ui);
+                else
+#endif
+                if (selected < 0) selected = pet_growth_input_activate(&ui->growth_input, now_ms());
+            } else {
+                (void)pet_growth_input_open_menu(&ui->growth_input, now_ms());
+            }
+        } else if (nav_button == PET_NAV_BUTTON_LONG && ui->growth_input.menu) {
+            screen_activity(ui);
+            const int cancelled = pet_growth_input_back(&ui->growth_input, now_ms());
+#if PET_UI_AI
+            if (cancelled == PET_GROWTH_INPUT_AI_CANCEL) ai_command(ui, cancelled);
+#endif
+        }
+        if (menu_pressed || direction != PET_NAV_NONE || selected >= 0 ||
+            nav_button != PET_NAV_BUTTON_NONE) screen_activity(ui);
 #if CONFIG_PET_SETUP_PORTAL_ENABLED
         if(pet_setup_request_failed()) feedback(ui,"保存失败，请重试",false);
 #endif

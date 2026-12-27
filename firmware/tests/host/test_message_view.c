@@ -173,7 +173,7 @@ int main(int argc, char **argv)
     screenshot(argv[2], "growth-menu", display);
     input.navigation_enabled = true;
     pet_growth_view_ui_show(&growth, &stats, &input, 3, false, false, NULL);
-    assert(strstr(lv_label_get_text(growth.footer), "右确认"));
+    assert(strstr(lv_label_get_text(growth.footer), "中键确认"));
     screenshot(argv[2], "growth-joystick-menu", display);
     lv_obj_update_layout(growth.root);
     assert(lv_obj_get_y(growth.footer) + lv_obj_get_height(growth.footer) <= 320);

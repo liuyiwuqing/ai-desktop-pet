@@ -28,8 +28,15 @@ typedef struct {
 } pet_growth_input_t;
 /* AI 项复用同一个按键代次；被消息/显示故障遮挡后，必须重新松开再按。 */
 int pet_growth_input_update(pet_growth_input_t *input, bool pressed, bool blocked, uint32_t now);
+/* 菜单内上下推选择条目；左右推切换顶层分类页（ROOT 页左右推等价上下移动选择）；
+ * 按住说话/语音进行中左推仍返回 PET_GROWTH_INPUT_AI_CANCEL。菜单关闭时无作用。 */
 int pet_growth_input_navigate(pet_growth_input_t *input, pet_navigation_t direction,
                              bool blocked, uint32_t now);
+/* 返回上一级：子页回 ROOT，ROOT 页关闭菜单；进行中的语音会话同时取消并返回
+ * PET_GROWTH_INPUT_AI_CANCEL（摇杆长按中键与按键 B 长按共用）。 */
+int pet_growth_input_back(pet_growth_input_t *input, uint32_t now);
+/* 左右切换顶层分类页（来自 ROOT 可见条目顺序，跳过不可用分类，按页记忆选择）。 */
+int pet_growth_input_switch_page(pet_growth_input_t *input, bool forward, uint32_t now);
 /* 当前选中条目的动作 id；菜单关闭或选中分类页时返回 PET_MENU_NO_ACTION。 */
 uint8_t pet_growth_input_selected_action(const pet_growth_input_t *input);
 bool pet_growth_input_open_menu(pet_growth_input_t *input, uint32_t now);

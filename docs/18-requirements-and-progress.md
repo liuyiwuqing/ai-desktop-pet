@@ -2168,3 +2168,15 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 推送：已随 04 提交 `c909fef` 推到 `origin/main`（`867e1d0..c909fef`，`git ls-remote origin main` 与本地一致）；代码修复在 `49cf0d3`，本项不涉及 CORE 仓改动；远程 CI 未另行等待与核对。
 
 推送记录（2026-12-27，04 仓）：`49cf0d3`（esp-sr NS 帧长断言修复）与 `c909fef`（ACC-06 管理台升级记录、HIL 准备、整机接线方案）已推到 `origin/main`，`git ls-remote origin main` 为 `c909fefe88ab5a84c06ea445fa7a3645e7e54a9b`。CORE 仓本次无新提交（发布对象为已推送的 `48d8d29`）。远程 CI 未等待核对；生产部署证据见 `docs/29` §23。
+
+## INPUT-JOY-01 · 摇杆中键确认/长按返回、上下选择、左右切页（2026-12-27，本地 + 烧录验证）
+
+用户要求调整摇杆操作并明确：中间=确认，上下=选择，左右=切换；经确认左右指“切换菜单分类/页面”，返回/关闭改为“长按中键”。实现如下（仅改摇杆，不动三键映射与外部契约）：
+
+- `firmware/components/pet_hal/include/pet/hal/navigation.h/.c`：新增 `pet_navigation_button_t`（NONE/SHORT/LONG）与 `pet_navigation_button_update`：30 ms 消抖；按住 <800 ms 松开返回 SHORT，按住满 800 ms 立即返回一次 LONG（松开不补 SHORT）；`blocked` 期间清状态，按住期间被抢占的那次按压丢弃、松开后再按才生效。`pet_navigation_filter_t` 增加中键状态字段。
+- `firmware/components/ui_lvgl/src/growth_input.h/.c`：新增 `pet_growth_input_switch_page`（按 ROOT 可见条目顺序在可用顶层分类页间循环切换，跳过不可用分类，按页记忆选择；ROOT 页左右推等价上下移动分类选择）与 `pet_growth_input_back`（子页回 ROOT，ROOT 关菜单；进行中语音同时取消）；`pet_growth_input_navigate` 改为菜单内左右推切页、上下选条目，菜单外不再用右推开菜单、左右无作用；语音进行中左推仍返回取消。
+- `firmware/components/ui_lvgl/src/ui_service.c`：摇杆中键不再并入 BOOT 的 `menu_pressed`（长按中键不再承担按住说话，PTT 归 BOOT/语音对话项）；中键短按=主页开菜单 / 菜单内确认（AI 对话项走 `ai_start_session`，其余 `pet_growth_input_activate` + `handle_selection`）；中键长按=菜单内 `pet_growth_input_back`；主页左右推=翻页/浏览未读（复用 `presenter.browse_requested`）；按键 B 长按的 BACK/QUIT 改用 `pet_growth_input_back`。
+- 文案：`growth_view.c` 菜单页脚改为“上下选择 · 左右切页 / 中键确认 · 长按返回”，`ai_view.c` 改为“左右切页 · 中键确认 · 长按返回”；`test_message_view.c` 断言同步。
+- 测试：`test_navigation.c` 新增中键短按/长按/100 ms 边界/抢占丢弃断言；`test_growth_input.c` 改为验证左右切页、按页记忆、ROOT 左右移动、`back` 两级、主页左右不打开菜单。`bash tools/ci/test_host.sh` exit=0（输出含 `navigation: ... center short/long passed`、`growth input: six categories, ... passed`）。
+- 构建/烧录：HIL 固件 `build-hil` 重建 exit=0；esptool `write-flash`（0x0/0x8000/0x19000/0x20000/0xe20000）`Hash of data verified`，未擦 NVS；重启后设备重新上线（`dodo-1` online，`last_seen` 推进，遥测 `displayFrames` 重新累计到 1338+、`displayFailed=1`）。`docs/27`、`docs/33` 已同步新操作表。
+- 边界：只是主机测试 + 启动/联网验证，**摇杆手感、切页顺序、按键是否实际触发仍待用户实机确认**；本固件未启用 ESP-SR/WakeNet/DSP，AI 对话/TTS 场景无法完整验证；长按中键不再说话是需求取舍（改由 BOOT），若用户需要“长按中键说话”需再定规则；主页没有独立多主页，左右推统一映射为浏览未读。**三键 A/B/C 用户反馈按下无反应**，固件侧配置（`PET_INPUT_TRIPLE=y`、13/14/41 内部上拉低有效）与主机测试均正常，已请用户做“GPIO 直接短接到 GND”与万用表通断测试，尚未定位（待用户回报）。

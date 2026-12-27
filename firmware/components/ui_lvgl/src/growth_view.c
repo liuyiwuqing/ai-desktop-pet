@@ -175,7 +175,7 @@ void pet_growth_view_ui_show(pet_growth_view_ui_t *v, const pet_growth_view_t *s
     if(pending)lv_label_set_text(v->action,"正在保存互动…");
     else if(feedback && *feedback)lv_label_set_text(v->action,feedback);
     lv_label_set_text(v->footer,input->menu?
-        (input->navigation_enabled?"上下选择 · 右确认\n左返回 · C 语音":"A 确认  B 下一项\n长按 B 返回 · C 语音"):
+        (input->navigation_enabled?"上下选择 · 左右切页\n中键确认 · 长按返回":"A 确认  B 下一项\n长按 B 返回 · C 语音"):
         "A 菜单  B 消息  C 语音");
 }
 

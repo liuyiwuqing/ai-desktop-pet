@@ -38,5 +38,31 @@ int main(void)
     assert(pet_navigation_update(&filter, &sample, false, 6600) == PET_NAV_NONE);
     sample.x = 5000;
     assert(pet_navigation_update(&filter, &sample, false, 6700) == PET_NAV_NONE);
-    puts("navigation: neutral startup, debounce and bounded repeat passed");
+
+    /* 中键：30 ms 消抖；短按（<800 ms）松开时 SHORT；按住满 800 ms 立即 LONG 一次。 */
+    pet_navigation_filter_t button = {0};
+    assert(pet_navigation_button_update(&button, false, true, 0) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 100) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 130) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 200) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 230) == PET_NAV_BUTTON_SHORT);
+    assert(pet_navigation_button_update(&button, true, false, 1000) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 1030) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 1829) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 1830) == PET_NAV_BUTTON_LONG);
+    assert(pet_navigation_button_update(&button, true, false, 2500) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 2600) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 2630) == PET_NAV_BUTTON_NONE);
+    /* 按住期间被 blocked 抢占：本次按压丢弃，松开后才可再次触发。 */
+    assert(pet_navigation_button_update(&button, true, false, 3000) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 3030) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, true, 3100) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 4000) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 4050) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 4080) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 4200) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, true, false, 4230) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 4300) == PET_NAV_BUTTON_NONE);
+    assert(pet_navigation_button_update(&button, false, false, 4330) == PET_NAV_BUTTON_SHORT);
+    puts("navigation: neutral startup, debounce, bounded repeat and center short/long passed");
 }

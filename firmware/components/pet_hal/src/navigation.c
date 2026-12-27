@@ -43,3 +43,36 @@ pet_navigation_t pet_navigation_update(pet_navigation_filter_t *p,
     }
     return PET_NAV_NONE;
 }
+
+pet_navigation_button_t pet_navigation_button_update(pet_navigation_filter_t *p,
+    bool pressed, bool blocked, uint32_t now)
+{
+    if (!p) return PET_NAV_BUTTON_NONE;
+    if (blocked) {
+        p->button_raw = p->button_stable = pressed;
+        p->button_changed_ms = now;
+        /* 按住期间被抢占：丢弃本次按压，松开后重新可触发。 */
+        p->button_armed = !pressed;
+        p->button_long_fired = pressed;
+        return PET_NAV_BUTTON_NONE;
+    }
+    if (pressed != p->button_raw) { p->button_raw = pressed; p->button_changed_ms = now; }
+    if (pressed == p->button_stable) {
+        if (pressed && p->button_armed && !p->button_long_fired &&
+            now - p->button_pressed_ms >= 800u) {
+            p->button_long_fired = true;
+            return PET_NAV_BUTTON_LONG;
+        }
+        return PET_NAV_BUTTON_NONE;
+    }
+    if (now - p->button_changed_ms < 30u) return PET_NAV_BUTTON_NONE;
+    p->button_stable = pressed;
+    if (pressed) {
+        p->button_pressed_ms = now;
+        p->button_long_fired = false;
+        return PET_NAV_BUTTON_NONE;
+    }
+    if (!p->button_armed) { p->button_armed = true; return PET_NAV_BUTTON_NONE; }
+    if (p->button_long_fired) return PET_NAV_BUTTON_NONE;
+    return now - p->button_pressed_ms < 800u ? PET_NAV_BUTTON_SHORT : PET_NAV_BUTTON_NONE;
+}

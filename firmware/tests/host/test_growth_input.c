@@ -43,14 +43,30 @@ int main(void)
     unsigned selected=p.selection;
     assert(pet_growth_input_activate(&p,1300)==PET_MENU_BRIGHTNESS_DOWN);
     assert(p.menu && p.selection==selected); /* 连续调节无需重进菜单。 */
-    pet_growth_input_navigate(&p,PET_NAV_LEFT,false,1400);
-    assert(p.menu && p.page==PET_MENU_ROOT && p.selection==5);
-    pet_growth_input_activate(&p,1500);
-    assert(p.page==PET_MENU_SETTINGS && p.selection==selected);
-    pet_growth_input_navigate(&p,PET_NAV_LEFT,false,1600);
+    /* 左右推切换顶层分类页并按页记忆选择；返回改由 back（长按中键/按键 B 长按）。 */
+    assert(pet_growth_input_navigate(&p,PET_NAV_LEFT,false,1400)==-1);
+    assert(p.menu && p.page==PET_MENU_COMPANION);
+    assert(pet_growth_input_navigate(&p,PET_NAV_RIGHT,false,1450)==-1);
+    assert(p.menu && p.page==PET_MENU_SETTINGS && p.selection==selected);
+    assert(pet_growth_input_switch_page(&p,true,1500)==-1);
+    assert(p.menu && p.page==PET_MENU_INTERACT); /* 末页右推回到首个可用分类。 */
+    assert(pet_growth_input_switch_page(&p,false,1520)==-1);
+    assert(p.menu && p.page==PET_MENU_SETTINGS && p.selection==selected);
+    assert(pet_growth_input_back(&p,1540)==-1);
+    assert(p.menu && p.page==PET_MENU_ROOT);
+    assert(pet_growth_input_back(&p,1560)==-1);
+    assert(!p.menu);
+    /* ROOT 页左右推等价上下移动分类选择；主页左右推不打开菜单。 */
+    pet_growth_input_open_menu(&p,1600);
+    unsigned root_before=p.selection;
+    assert(pet_growth_input_navigate(&p,PET_NAV_RIGHT,false,1610)==-1);
+    assert(p.page==PET_MENU_ROOT && p.selection==(uint8_t)((root_before+1)%6));
     select_page(&p,PET_MENU_COMPANION);pet_growth_input_activate(&p,1700);
     seek_action(&p,PET_GROWTH_MENU_CLIMATE);
     assert(pet_growth_input_activate(&p,1800)==PET_GROWTH_MENU_CLIMATE && !p.menu);
+    pet_growth_input_t home={.voice_enabled=true};pet_growth_input_update(&home,false,false,0);
+    assert(pet_growth_input_navigate(&home,PET_NAV_RIGHT,false,10)==-1 && !home.menu);
+    assert(pet_growth_input_navigate(&home,PET_NAV_LEFT,false,20)==-1 && !home.menu);
     pet_growth_input_open_menu(&p,1900);select_page(&p,PET_MENU_SETTINGS);pet_growth_input_activate(&p,2000);
     seek_action(&p,PET_GROWTH_MENU_NETWORK);
     assert(pet_growth_input_activate(&p,2100)==PET_GROWTH_MENU_NETWORK);
