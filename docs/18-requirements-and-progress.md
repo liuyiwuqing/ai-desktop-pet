@@ -200,6 +200,7 @@
 | CI-02 | 远程 CI 复核与 full 预设主机检查修复 | 远程已通过：两端 push 不命中 workflow 路径时手动触发；CORE `7375bda` Docker CI success；04 手动运行暴露 main 既有红灯（`test_message_view` 缺 `ui_shell.c` 链接、摇杆菜单页脚 `294+44=338` 溢出 320），修复 `e732211` 后 Software checks 8 个 job 全 success（含 full 主机/协议/DSP/LVGL） | 远程 CI 不含管理台浏览器夹具、真实设备/部署与 CORE 完整 Maven；改后的 AI 页脚未实机复看 |
 | CI-03 | 本地补跑管理台浏览器夹具与 CORE 完整套件 | 本机通过/有遗留：CORE `mvn verify` 201 项 0 失败/0 错误/6 跳过（BUILD SUCCESS，含前端 check/build）；24 个浏览器夹具脚本实跑，20 个通过合计 1,052 条（templates/events 需复跑），3 个因夹具陈旧始终失败（console_forms 旧时长标签、console_states 伙伴刷新、console_theme 概览原生统计按钮/伙伴 h1），automation_edit 功能通过仅单标签计数受环境绕行影响 | CORE verify 已在 CI-04 加入远程 CI；浏览器夹具仍不在远程 CI 内（依赖 WorkBuddy ego-browser harness 与双私有仓）；陈旧夹具待单独更新；templates/events 有偶发竞态 |
 | CI-04 | CORE 完整 verify 加入远程 CI | 远程通过：CORE workflow 新增独立 `maven-verify` job（Temurin 21 + Node 24，前端 check/build + `mvn verify`，上传 surefire 报告）；`76ce381` 将 `mac-bridge/bridge.py` 快照内置 `src/test/resources/bridge-fixture/`（支持 `NEXUS_BRIDGE_SCRIPT` 覆盖），CI 真跑 `InboxFlowTest`；运行 [52125015813](https://github.com/liuyiwuqing/nexus-core/actions/runs/52125015813) 两 job success，`maven-verify` 3m40s、201 项 0 失败/0 错误/6 跳过，`InboxFlowTest` 17 项 0 跳过 | 仍不覆盖管理台浏览器夹具（WorkBuddy harness/双私有仓）、真实设备与生产部署；bridge 夹具需与独立 `mac-bridge` 变更同步 |
+| BRIDGE-SYNC-01 | bridge 测试夹具同步进 mac-bridge 独立工程 | 本机已验证：mac-bridge 内新增 `fixtures/core-bridge-fixture/bridge.py` 镜像（与 `bridge.py`、CORE 夹具逐字节一致，SHA-256 `133b6b4b…`）+ README，新增 `tests/test_fixture_sync.py` 防漂移并补 README；`python3 -m unittest discover -s tests -v` 4 项通过 | `mac-bridge/` 无 `.git` 仓库，本次仅写入工作区、未提交/未推送；待其仓库初始化后提交；CORE 侧未改 |
 | CONSOLE-34 | 管理台 UI 收口：版本号、响应式顶栏与侧栏层级 | 本地已验证：版本号由构建期 `package.json` 注入（侧栏底部/登录卡片）；修复 761–920px 顶栏溢出（≤920px 隐藏连接文字与角色胶囊、设备视图 128px）；侧栏三组分隔线与当前项定位条；`npm run check`（83 token）/build 通过，真实构建产物 + 环回夹具 15 档宽度与十二页无横向溢出；CORE `d01cf06` 已推送 | 尚未发布到生产（线上入口仍 `index-5TFfPtLC.js`）；04 `ego-browser` 套件因环境未跑通；未改 API/权限/字段。编号原误记为 CONSOLE-26，已改为 CONSOLE-34 |
 
 ## 每项工作必须闭环
@@ -250,7 +251,7 @@
   [PET-SAVE-01](#pet-save-01--轻养成收藏和伙伴存档2026-11-24) · [PET-UI-01](#pet-ui-01--栖团小舱六类菜单与三键游乐场2026-11-24) · [PET-SYNC-01](#pet-sync-01--伙伴状态与可靠换装2026-11-24)
   [PET-CONSOLE-01](#pet-console-01--伙伴空间与装扮预览2026-11-24) · [HIL-PREP-01](#hil-prep-01--esp-sr-255-ns-帧长断言修复与-hil-固件准备2026-12-27本地--实机启动验证) · [WIRING-01](#wiring-01--整机接线方案文档2026-12-27)
   [INPUT-JOY-01](#input-joy-01--摇杆中键确认长按返回上下选择左右切页2026-12-27本地--烧录验证) · [CI-02](#ci-02--远程-ci-复核与-full-预设主机检查修复2026-12-27远程通过) · [CI-03](#ci-03--本地补跑管理台浏览器夹具与-core-完整套件2026-12-27本机)
-  [CI-04](#ci-04--core-完整-verify-加入远程-ci2026-12-27远程通过)
+  [CI-04](#ci-04--core-完整-verify-加入远程-ci2026-12-27远程通过) · [BRIDGE-SYNC-01](#bridge-sync-01--bridge-测试夹具同步进-mac-bridge-独立工程2026-12-27本机)
 - **生产部署与运维**
   [ACC-01-PLAN-01](#acc-01-plan-01--生产部署与数据库迁移执行计划2026-11-2004-ba8618e) · [ACC-01-G0-01](#acc-01-g0-01--发布-acc-01-部署镜像2026-11-23core-d2711f7--04-cdfb555)
   [ACC-01-G1-01](#acc-01-g1-01--目标机只读盘点2026-11-23ssh-nexus-deploy) · [ACC-01-G2-01](#acc-01-g2-01--备份与隔离恢复2026-11-23) · [ACC-01-G4-01](#acc-01-g4-01--离线导入与生产升级2026-11-23)
@@ -2358,3 +2359,12 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - bridge fixture：首跑 [52123647311](https://github.com/liuyiwuqing/nexus-core/actions/runs/52123647311) 的 `docker-compose` success，`maven-verify` 在 `InboxFlowTest` 静态初始化失败 `bridge fixture failed`——该用例启动 `../mac-bridge/bridge.py`，CI 仅有本仓检出。`9deabb3` 先按目录缺失跳过真实 bridge 用例（运行 [52124198602](https://github.com/liuyiwuqing/nexus-core/actions/runs/52124198602)：两 job success、201 项 7 跳过）；随后 `76ce381` 把独立 `mac-bridge/bridge.py` 快照内置到 `src/test/resources/bridge-fixture/bridge.py`（SHA-256 `133b6b4b…`，README 记录来源与同步要求；支持 `NEXUS_BRIDGE_SCRIPT` 覆盖），`InboxFlowTest` 默认启动仓库内夹具，本地 `mvn -Dtest=InboxFlowTest test` 17 项 0 跳过。
 - 最终运行 [52125015813](https://github.com/liuyiwuqing/nexus-core/actions/runs/52125015813)（`76ce381`）：`docker-compose` 2m26s success、`maven-verify` 3m40s success，`Tests run: 201, Failures: 0, Errors: 0, Skipped: 6`（仅原有 6 项可选环境跳过；`InboxFlowTest` `Tests run: 17 … Skipped: 0`，真实 Bridge 用例已在 CI 执行），`BUILD SUCCESS`。
 - CORE 文档 `docs/docker-deployment.md` 已同步并推送 `6de8534`；未改业务代码、接口契约或生产部署。边界：CI 仍不运行 04 管理台浏览器夹具（需 WorkBuddy ego-browser harness 与双私有仓）；内置 bridge 是测试快照，正式 Mac Bridge 仍由独立工程维护，变更后需同步复制并更新夹具 README 的 SHA-256。
+
+## BRIDGE-SYNC-01 · bridge 测试夹具同步进 mac-bridge 独立工程（2026-12-27，本机）
+
+按用户要求把 CORE 的 bridge 测试夹具同源镜像同步到独立 `mac-bridge` 工程（工作区 `../mac-bridge/`）：
+
+- 新增 `mac-bridge/fixtures/core-bridge-fixture/bridge.py`（与 `mac-bridge/bridge.py`、CORE `src/test/resources/bridge-fixture/bridge.py` 逐字节一致，SHA-256 `133b6b4b…`）与 `README.md`（来源、哈希、同步步骤）。
+- 新增 `mac-bridge/tests/test_fixture_sync.py`：校验 `bridge.py` = 镜像 = 镜像 README 哈希，并在同级 `nexus-core` 存在时校验 CORE 快照及其 README 哈希一致；`mac-bridge/README.md` 增加「测试夹具同步」节。
+- 验证：`cd mac-bridge && python3 -m unittest discover -s tests -v` → 4 项全部通过（原 2 项 bridge 契约 + 新 2 项夹具同步）；本地 `bridge.py`/镜像/CORE 快照三方 `shasum -a 256` 均为 `133b6b4b4088d906eb5501c8ed5e4f8e4433ee872477e0cdf94ff16486655eb2`。
+- 边界：`mac-bridge/` 当前目录没有 `.git`（未初始化独立仓库或远程），本次改动只写入工作区，**未提交、未推送**；待其仓库初始化后再提交。CORE 侧未改动（保持 `76ce381` 的夹具与 README）。
