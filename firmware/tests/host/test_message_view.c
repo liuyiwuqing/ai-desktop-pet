@@ -406,7 +406,7 @@ int main(int argc, char **argv)
     input.navigation_enabled = true;
     input.selection = 0; /* 按住说话 */
     pet_ai_view_ui_show(&ai, &model, &input, 2400);
-    assert(strstr(lv_label_get_text(ai.footer), "中键说话"));
+    assert(strstr(lv_label_get_text(ai.footer), "中键确认"));
     screenshot(argv[2], "ai-joystick-menu", display);
     lv_obj_update_layout(ai.root);
     assert(lv_obj_get_y(ai.detail) + lv_obj_get_height(ai.detail) < lv_obj_get_y(ai.footer));

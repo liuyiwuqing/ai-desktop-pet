@@ -12,6 +12,7 @@ add_executable(test_message_view test_message_view.c
     "${PET_ROOT}/firmware/components/ui_lvgl/src/menu_def.c"
     "${PET_ROOT}/firmware/components/ui_lvgl/src/growth_input.c"
     "${PET_ROOT}/firmware/components/ui_lvgl/src/growth_view.c"
+    "${PET_ROOT}/firmware/components/ui_lvgl/src/ui_shell.c"
     "${PET_ROOT}/firmware/components/ui_lvgl/src/companion_view.c"
     "${PET_ROOT}/firmware/components/svc_growth/src/growth_engine.c"
     "${PET_ROOT}/firmware/components/svc_growth/src/companion_model.c"

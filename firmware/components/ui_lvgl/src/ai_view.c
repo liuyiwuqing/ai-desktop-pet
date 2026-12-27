@@ -133,8 +133,11 @@ void pet_ai_view_ui_show(pet_ai_view_ui_t *v, const pet_ai_screen_t *m,
     else if (listening) {lv_snprintf(formatted,sizeof(formatted),"输入电平 %u%%",level);detail=formatted;}
     else if (m->unread) {lv_snprintf(formatted,sizeof(formatted),"%u 条未读",m->unread);detail=formatted;}
     set_text(v->title,title);set_text(v->status,status);set_text(v->detail,detail);
-    set_text(v->footer, input->navigation_enabled && input->menu ?
-        "左右切页 · 中键确认 · 长按返回" :
+    bool nav_menu = input->navigation_enabled && input->menu;
+    lv_obj_set_height(v->detail, nav_menu ? 36 : 44);
+    lv_obj_set_y(v->footer, nav_menu ? 276 : 294);
+    set_text(v->footer, nav_menu ?
+        "左右切页 · 中键确认\n长按返回" :
         input->menu ?
         (pet_growth_input_selected_action(input) == PET_GROWTH_MENU_AI_TALK ? "短按切换 · 按住说话" : "短按切换 · 长按执行") :
         m->faulted ? "短按返回 · 长按菜单" :
