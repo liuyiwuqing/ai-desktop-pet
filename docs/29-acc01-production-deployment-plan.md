@@ -1355,3 +1355,35 @@ docker run --rm --user 0:0 \
 - **前端文案未补**：`errorNames` 里没有 `theme_locked` 等新码，未登记码会走 `failureText` 的兜底——显示「提交的内容未通过校验，请检查后重试（HTTP 400 · theme_locked）」。不会崩，但比登记过的文案啰嗦。实际影响有限：`companion.ts` 的 `valid()` 已经在提交前拦住未解锁/未拥有的组合，这些码主要出现在竞态和直接调 API 的场景。要补文案得再发一版前端。
 - **`MQTT input rejected` 仍只记异常类名**：§20.5 那条待办没动，和本次改动无关但同属「失败原因不可见」，建议下一轮一起处理。
 - **未做全量回归**：只跑了 `ApiErrorsTest` 与 `CompanionFlowTest`，没有跑仓库完整的 196 项测试。改动集中在异常映射，风险面小，但严格说不完整。
+
+## 23. ACC-06 变更记录：摄入容忍与原因码日志上线（2026-12-27）
+
+用户要求更新后台管理系统。线上原为 `acc05-2855fd4`，CORE 仓 `codex/core-baseline` HEAD 已到 `48d8d29`（含 `c25ec91` 文档、`48d8d29` 摄入层未知字段容忍 + 原因码日志 + 前端 `errorNames`）。本次升级无迁移、无 Broker 改动、无设备改动。
+
+| 项 | 值 |
+| --- | --- |
+| 提交 | CORE `48d8d29`（`feat(ingest): 摄入层未知字段容忍与原因码日志（ARCH-O1，配套 04 d67d4f5）`）；发布前 CORE 工作区干净、`HEAD == origin/codex/core-baseline` |
+| 远程 CI | `Docker deployment` 运行 [51955767775](https://github.com/liuyiwuqing/nexus-core/actions/runs/51955767775) `success`（`48d8d29`） |
+| 发布运行 | 首次 [52083385867](https://github.com/liuyiwuqing/nexus-core/actions/runs/52083385867) 失败：`validate` 的 `mvn package` 拉 `spring-boot-starter-parent:4.1.2` 时 Maven Central 返回 `429 Too Many Requests`；重跑 [52083627362](https://github.com/liuyiwuqing/nexus-core/actions/runs/52083627362) `success`（validate / publish init+core / verify-published 全绿） |
+| CORE 镜像 | `ghcr.io/liuyiwuqing/nexus-core:sha-48d8d2939adf13f7a2157b77ef2ec978c2268c33`；amd64 拉取后 `Digest: sha256:02093e3e781a9198051351d512de85ef8527037a2f036441579aaee721c2a682`；本地与服务端镜像 ID 同为 `sha256:aa557b160caeef59b013c52b6ed37b5048d851f34a3073f31c4ecb339a32a5ca`（314 MB） |
+| 离线导入 | `docker save \| ssh nexus-prod docker load` 26 秒；服务端打标 `acc06-48d8d29`；同时给旧镜像 `3b9c8fd547b3` 补打 `acc05-2855fd4`（此前该 tag 不在服务端，回滚路径原本不可用）。本机 `docker-credential-osxkeychain` 卡住导致首次 `docker pull` 无输出 15 分钟，改用临时 `DOCKER_CONFIG` 写入 gh 令牌后完成（临时目录已删、不入库） |
+| 备份 | `/home/nexus-deploy/nexus-backups/nexus-acc06-before-20261227T091137Z.dump`，118,127 B，SHA-256 `e934286a32c61d14569d971c3db2543825ecf3114b63a2d0927694acbae572f9`；`pg_restore -l` 可读（TOC 230 项、45 张表数据）；编排备份 `docker-compose.yml.bak-acc06-20261227` 哈希 `c3c0f6e78fe732dd049b7680d8ff7673713834b602ed0c7aa45381b40da8321a` 与改前一致 |
+| 编排 | `c3c0f6e7…` → `a868aef534cdbf3d79bd030d1514e8c3e1bc981413863435c543253781e34eee`，`diff` 仅 `image` 一行（`acc05-2855fd4` → `acc06-48d8d29`）；`docker-compose config --quiet` 通过 |
+| 停机 | `09:11:53Z` 开始重建 → `09:11:56Z` 新容器启动 → `09:12:12Z` healthy（约 19 秒）；postgres 与 mosquitto 未触碰 |
+
+部署后实测：
+
+- 迁移 `Successfully validated 29 migrations`、`Schema "public" is up to date. No migration necessary.`（仍 V29）；`Started NexusCore in 6.061 seconds`。
+- 容器 `running/healthy`、`StartedAt=2026-12-27T09:11:56Z`、`RestartCount=0`、`65534:65534`、只读根、1 GiB、`CapDrop=[ALL]` 未变。
+- **摄入修复在真实设备上生效**：升级前旧版每 30 秒整条拒绝 `dodo-1` 遥测（最近 10 分钟 20 条 `MQTT input rejected: IllegalArgumentException`，样本停在 2026-12-26T14:02:27Z / 176 条）；升级后立即记录 `telemetry accepted with unknown fields: device=dodo-1 fields=[displayFrames, displayFailed]`（`09:12:04Z`、`09:12:31Z`、`09:13:01Z`），`device_telemetry_samples` 176 → 179、`max(observed_at)` 推进到 `09:13:00Z`，`device_config_audit` 新增 3 条 `actor=core, event=unknown_fields`；`MQTT input rejected` 与 `ERROR` 近 5 分钟均为 0。
+- 站点：`https://pet.muyin.site/` 200（0.07 s）；无令牌访问 `/api/v1/session`、`/api/v1/devices` 均 401；前端入口由 `index-B6SjEAb6.js` 变为 `index-5TFfPtLC.js`（`48d8d29` 补 `errorNames` 与类型后产物更新）。
+- `dodo-1` `online=true`、`last_seen` 持续刷新。
+
+边界：
+
+- 未知字段 `displayFrames` / `displayFailed` 来自在网固件遥测；本次只让 CORE 容忍并记审计，**没有改共享 schema**，未知键不落库；是否把两项纳入 `device-management-v1` 契约是后续项。
+- 只看到「unknown-fields 分支」的接受日志；`rejected` 日志的 `reasonCode + topic + digest` 格式本次没有真实拒绝样本可验证。
+- 未重跑全量测试（沿用 `48d8d29` 提交时的本地 32 项通过、远程 Docker CI success），未做 24 小时观测，未做浏览器界面回归（仅探针确认页面 200、入口脚本更新与 401）。
+- 首次发布运行 `52083385867` 因 Maven Central 429 失败，属外部瞬时限流，重跑成功；该失败记录保留在 GitHub 历史中。
+
+回滚：编排 `image` 改回 `ghcr.io/liuyiwuqing/nexus-core:acc05-2855fd4`（该 tag 已补打到旧镜像 `3b9c8fd547b3`），`up -d --no-deps --force-recreate core`；无迁移与数据回退；必要时按 §11.3 用上述 dump 恢复。

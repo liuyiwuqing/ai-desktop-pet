@@ -2135,3 +2135,34 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 边界：显示降级只收敛「刷新失败判定」，`refresh` 的背光调用顺序与原实现一致（先 `backlight(applied)` 再在失败时 `backlight(0)`）；`climate_panel` 由原 `ready ? &snapshot : NULL` 改为要求 `status != PET_CLIMATE_STATUS_FAULT` 才传快照，故障时渲染层按既有 NULL 分支显示“不可用/回退值”，故障重试提示与 3 秒窗口未改；光照 `applied` 仍由 `pet_ambient_brightness` 计算（未改为强制 `requested`，避免在 `ambient_read` 提供方式空实现时改变行为）；`network_enabled` 仍随 `PET_SETUP_PORTAL_ENABLED` 编译门控、未做运行时断网切换；本项是「显式表 + 主机测试」收敛，未新增运行时网络状态源或故障注入；实机故障注入（语音服务挂掉、断网、传感器掉线、屏幕写失败）与 W2 HIL 未做；**未提交/未推送**（本次连同台账一并提交后核对远程）。
 
 推送：04 提交 `88d881f` 已推到 `origin/main`（`2f5c7a9..88d881f`，`git ls-remote origin main` 与本地 HEAD 同为 `88d881f8dc3e2c791ab93062ef7d4fa0ccbe4340`）；本项不涉及 CORE 仓改动。远程 CI 未另行等待与核对。
+
+## HIL-PREP-01 · esp-sr 2.5.5 NS 帧长断言修复与 HIL 固件准备（2026-12-27，本地 + 实机启动验证）
+
+为 W2 HIL 准备可用固件时，首次实机运行 full 预设发现既有跨库兼容缺陷并修复，同时补齐 HIL 专用构建配置与设备恢复手段：
+
+- `firmware/components/svc_ai_agent/src/dsp_esp.c`：`algorithms_open` 由 `ns_create(20)` 改为 `ns_create(10)`；`process` 对 320 样本的 20 ms 帧分两段各 160 样本调用 `ns_process`。原因：esp-sr 2.5.5 `libesp_audio_processor.a` 的 `esp_ns.c:29` 断言 `frame_length_ms==10`（反汇编确认，`esp_ns.h` 注释仍写 10/20/30 ms，与实现不符），原 `ns_create(20)` 在 full 预设正常启动时直接断言重启循环。`firmware/tests/host/test_dsp.c` 的 stub 同步为 `ns_create(int ms){assert(ms==10);…}` 与 `ns_process(...){assert(h);memcpy(out,in,320);}`。
+- 验证：`bash tools/ci/test_sr_frontend_host.sh` exit=0；重建 `build-w1-full-usb`（full + `build-w1-full/ota.defaults` + USB 主控制台 defaults）后断言消失、`WebRtcNs` 创建成功。
+- 设备恢复：此前设备卡在恢复锁（`safe=1`、`ui_attempted=1`、`recovery display already attempted; serial maintenance only`），且原 `CONFIG_ESP_CONSOLE_UART_DEFAULT=y` 下 USB-Serial-JTAG 只是**只输出**的副控制台，本机只有 `/dev/cu.usbmodem11201`（无 UART0 适配器），`getchar()` 所在 stdin 收不到命令。将主控制台改为 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` / `UART_DEFAULT=n` / `SECONDARY_NONE=y` 后命令可用；通过正常启动路径下发 `PET_RECOVERY_CLEAR` 并复核 `recovery {active:false, failures:0}`，恢复锁解除（脚本均需禁用 DTR/RTS，发命令前等 2–3 秒）。
+- HIL 固件（`build-hil`，配置片段 `/tmp/hil.defaults`，叠加在 `firmware/sdkconfig.defaults` + `profiles/default.defaults`）：`CONFIG_PET_EXT_JOYSTICK=y`、`CONFIG_PET_MODULE_CLIMATE_ENABLED=y`、`CONFIG_PET_EXT_LIGHT_SENSOR=y`、`CONFIG_PET_PROVISION_CONSOLE_ENABLED=y`、`CONFIG_PET_RECOVERY_ENABLED=y`、`CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`、`CONFIG_ESP_CONSOLE_UART_DEFAULT=n`、`CONFIG_ESP_CONSOLE_SECONDARY_NONE=y`；`PET_INPUT_TRIPLE=y` 为默认；未启用 DSP/ESP-SR/WakeNet/舵机/OTA/成长同步。烧录后日志 `I (3021) ui: ST7789 240x320 UI started; BOOT short press confirms visible message`，`PET_DIAGNOSTICS` 返回 `frames` 持续增长（196）、`failed=1`、`maxMs=100`、`internalFree=141235`、`recovery {enabled:true, active:false, healthy:false, failures:0}`，无 `joystick unavailable` / `triple keys unavailable` 告警。
+- 边界与遗留：
+  1. **完整 full 预设（`build-w1-full-usb`）UI 不启动**：启动到联网但无 `ST7789 ... UI started` 日志、`displayFrames=0`，同时 `internalFree≈14.7 KB`/`internalLargest≈7.7 KB`、`OTA unavailable: ESP_ERR_NO_MEM`；根因（疑为内部 RAM 不足导致 `lv_display_create`/UI 任务 12 KB 栈创建失败且无日志退出）**未断定、未修复**，记入 W3/资源优化待办。
+  2. 用户确认三键与摇杆**均未物理接线**，所以 W2 HIL 逐项验收尚未开始；本项只完成固件、配置与设备可维护性准备。
+  3. HIL 固件未启用 ESP-SR/WakeNet/DSP，`HOME` 的 C 短按「开始对话」与静音的用户可见反馈可测，但 AI 对话/TTS 播放场景（C 短按=打断/重播等）的真实语音链路不能在该固件验证，需先解决 full 预设内部 RAM 问题或另出仅含语音的构建。
+  4. `/tmp/hil.defaults` 只在本次会话临时目录，其内容已完整记于此条目，换机器需按上面的键值重建。
+- 推送：见文末推送记录。
+
+## WIRING-01 · 整机接线方案文档（2026-12-27）
+
+新增 [33 · 整机接线方案](33-wiring-sheet.md)，把当前 HIL 固件对应的全部接线收敛为可照做的施工单：GPIO 分配总表（含保留/禁用的 0/2/3/19/20/26–37/43–46）、ST7789（含 GPIO42 背光的三种正确/错误接法）、INMP441、MAX98357A（LRC=GPIO40）、三键（13/14/41 对 GND，内部上拉，active-low）、摇杆（3V3/4/5/6）、DHT11（15+10 kΩ 上拉）、光敏（7 AO）、舵机预留（GPIO2，5V 独立电源）、USB 主控制台（GPIO19/20，115200）、共地与电源分配、接线步骤与上电检查、常见故障对照、与旧接线（GPIO38 LRC、UART0 控制台）的差异。同步在 [27](27-hardware-and-input.md) 与文档索引加链接。
+
+- 边界：纯文档，未改动代码；用户尚未按该方案接线，HIL 逐项验收与实机照片核对未进行；实物模块排针丝印需以用户手头模块为准（屏幕 VCC 为 3V3，BLK 是否自带驱动需核对模块电路）。
+
+## CORE-DEPLOY-06 · 后台管理系统更新到 CORE 48d8d29（2026-12-27，已部署）
+
+用户要求「更新后台管理系统」。线上原为 `acc05-2855fd4`，CORE `codex/core-baseline` HEAD 为 `48d8d29`（含 `c25ec91` 文档与 `48d8d29` 摄入层未知字段容忍 + 原因码日志 + 前端 `errorNames`），无迁移、无 Broker/设备改动，按 [ACC-01 §23](29-acc01-production-deployment-plan.md) 升级：
+
+- 发布：`48d8d29` 的 `Docker deployment` 运行 51955767775 success；`publish-images.yml` 首次 52083385867 因 Maven Central 429 失败，重跑 52083627362 success；镜像 `ghcr.io/liuyiwuqing/nexus-core:sha-48d8d2939adf13f7a2157b77ef2ec978c2268c33`（amd64 清单 `sha256:02093e3e…`，镜像 ID `sha256:aa557b160cae…`，314 MB）。
+- 导入与部署：`docker save | ssh nexus-prod docker load` 26 秒，服务端 tag `acc06-48d8d29`，并给旧镜像补打 `acc05-2855fd4` 恢复回滚路径；数据库备份 `nexus-acc06-before-20261227T091137Z.dump`（118,127 B，SHA-256 `e934286a…`，`pg_restore -l` 可读）与编排备份 `docker-compose.yml.bak-acc06-20261227`；编排只改 `image` 一行（`c3c0f6e7…` → `a868aef5…`），`compose config --quiet` 通过；`09:11:53Z` 重建、`09:11:56Z` 启动、`09:12:12Z` healthy（约 19 秒），Flyway `No migration necessary`（V29）。
+- 验收：容器 `65534:65534`/只读/1 GiB/`CapDrop=[ALL]`、`RestartCount=0`；`https://pet.muyin.site/` 200、无令牌 `/api/v1/session` 与 `/api/v1/devices` 401、前端入口 `index-B6SjEAb6.js` → `index-5TFfPtLC.js`；**在网固件遥测恢复入库**：升级前旧版每 30 秒以 `MQTT input rejected: IllegalArgumentException` 整条拒绝（10 分钟 20 条，样本停在 2026-12-26 14:02:27Z / 176 条），升级后日志 `telemetry accepted with unknown fields: device=dodo-1 fields=[displayFrames, displayFailed]`，样本 176 → 179、`max(observed_at)` 到 09:13:00Z、`device_config_audit` 增 3 条 `actor=core,event=unknown_fields`，近 5 分钟 `MQTT input rejected`/`ERROR` 均 0；`dodo-1` 在线。
+- 边界：未改共享 schema，`displayFrames`/`displayFailed` 仍为未知键不落库（是否纳入契约待定）；`rejected` 日志的 `reasonCode+topic+digest` 无真实拒绝样本可验；未重跑全量测试、24 小时观测与浏览器界面回归；首次发布失败为 Maven Central 429 瞬时限流。回滚：`image` 改回 `acc05-2855fd4` 重建即可，无数据回退。
+- 推送：见文末推送记录。

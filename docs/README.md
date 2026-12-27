@@ -42,7 +42,7 @@
 | [25-brand-identity](25-brand-identity.md) | 栖团 Qitomo 命名、Logo、配色与技术名映射 | 品牌资产已交付；固件技术名沿用 | 24 |
 | [26-getting-started](26-getting-started.md) | 成长、语音、LVGL 本地体验与开发检查 | 本机演练入口，硬件另行验收 | 01、04 |
 
-当前发行硬件与可选模块、接线及菜单操作见 [27-hardware-and-input](27-hardware-and-input.md)。
+当前发行硬件与可选模块、接线及菜单操作见 [27-hardware-and-input](27-hardware-and-input.md)；当前 HIL 固件的整机施工接线单见 [33-wiring-sheet](33-wiring-sheet.md)。
 
 手机热点配网、Wi-Fi-only 和小智官方绑定见 [28-device-web-setup](28-device-web-setup.md)。
 
