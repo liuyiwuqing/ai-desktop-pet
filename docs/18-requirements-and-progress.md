@@ -198,7 +198,8 @@
 | INPUT-JOY-01 | 摇杆中键确认/长按返回、上下选择、左右切页 | 已实现并烧录：中键 SHORT=确认 / LONG=返回（800 ms），左右切页、上下选择，主页左右不再开菜单；`test_navigation`、`test_growth_input` 通过，HIL 固件重烧后设备上线；`948f500` 已推送 | 摇杆实机手感与切页顺序待用户确认；HIL 固件无语音链路；条目记录的三键无反应后由用户修正 A/B 接线恢复（诊断字段未入库） |
 | REG-04 | 需求与台账复核与导航收口 | 仅文档：页首导航/当前基线/条目索引（119 个条目链接）、台账表补 49 行缺失工作项、层级与重复标题修正、CONSOLE-26 重名改为 CONSOLE-34（CORE `docs/console-ui.md` 同步）、维护约定；脚本核对表格 ID、相对链接 165 与页内锚点 123 全部可解析 | 仅文档与索引，不改业务代码/契约；生产部署与实测未受影响 |
 | CI-02 | 远程 CI 复核与 full 预设主机检查修复 | 远程已通过：两端 push 不命中 workflow 路径时手动触发；CORE `7375bda` Docker CI success；04 手动运行暴露 main 既有红灯（`test_message_view` 缺 `ui_shell.c` 链接、摇杆菜单页脚 `294+44=338` 溢出 320），修复 `e732211` 后 Software checks 8 个 job 全 success（含 full 主机/协议/DSP/LVGL） | 远程 CI 不含管理台浏览器夹具、真实设备/部署与 CORE 完整 Maven；改后的 AI 页脚未实机复看 |
-| CI-03 | 本地补跑管理台浏览器夹具与 CORE 完整套件 | 本机通过/有遗留：CORE `mvn verify` 201 项 0 失败/0 错误/6 跳过（BUILD SUCCESS，含前端 check/build）；24 个浏览器夹具脚本实跑，20 个通过合计 1,052 条（templates/events 需复跑），3 个因夹具陈旧始终失败（console_forms 旧时长标签、console_states 伙伴刷新、console_theme 概览原生统计按钮/伙伴 h1），automation_edit 功能通过仅单标签计数受环境绕行影响 | 两套仍不在远程 CI 内（浏览器夹具依赖 WorkBuddy ego-browser harness 与双私有仓）；陈旧夹具待单独更新；templates/events 有偶发竞态 |
+| CI-03 | 本地补跑管理台浏览器夹具与 CORE 完整套件 | 本机通过/有遗留：CORE `mvn verify` 201 项 0 失败/0 错误/6 跳过（BUILD SUCCESS，含前端 check/build）；24 个浏览器夹具脚本实跑，20 个通过合计 1,052 条（templates/events 需复跑），3 个因夹具陈旧始终失败（console_forms 旧时长标签、console_states 伙伴刷新、console_theme 概览原生统计按钮/伙伴 h1），automation_edit 功能通过仅单标签计数受环境绕行影响 | CORE verify 已在 CI-04 加入远程 CI；浏览器夹具仍不在远程 CI 内（依赖 WorkBuddy ego-browser harness 与双私有仓）；陈旧夹具待单独更新；templates/events 有偶发竞态 |
+| CI-04 | CORE 完整 verify 加入远程 CI | 远程通过：CORE workflow 新增独立 `maven-verify` job（Temurin 21 + Node 24，前端 check/build + `mvn verify`，上传 surefire 报告）；首跑暴露 CI 缺同级 `../mac-bridge/bridge.py` 导致 `InboxFlowTest` 初始化失败，改为缺目录时跳过该真实 bridge 用例；`9deabb3` 运行 [52124198602](https://github.com/liuyiwuqing/nexus-core/actions/runs/52124198602) 两 job success，`maven-verify` 3m47s、201 项 0 失败/0 错误/7 跳过（含 1 项 bridge 跳过） | 仍不覆盖管理台浏览器夹具（WorkBuddy harness/双私有仓）、真实设备与生产部署；bridge 真实链路在 CI 中跳过，仍靠本机有同级目录时验证 |
 | CONSOLE-34 | 管理台 UI 收口：版本号、响应式顶栏与侧栏层级 | 本地已验证：版本号由构建期 `package.json` 注入（侧栏底部/登录卡片）；修复 761–920px 顶栏溢出（≤920px 隐藏连接文字与角色胶囊、设备视图 128px）；侧栏三组分隔线与当前项定位条；`npm run check`（83 token）/build 通过，真实构建产物 + 环回夹具 15 档宽度与十二页无横向溢出；CORE `d01cf06` 已推送 | 尚未发布到生产（线上入口仍 `index-5TFfPtLC.js`）；04 `ego-browser` 套件因环境未跑通；未改 API/权限/字段。编号原误记为 CONSOLE-26，已改为 CONSOLE-34 |
 
 ## 每项工作必须闭环
@@ -249,6 +250,7 @@
   [PET-SAVE-01](#pet-save-01--轻养成收藏和伙伴存档2026-11-24) · [PET-UI-01](#pet-ui-01--栖团小舱六类菜单与三键游乐场2026-11-24) · [PET-SYNC-01](#pet-sync-01--伙伴状态与可靠换装2026-11-24)
   [PET-CONSOLE-01](#pet-console-01--伙伴空间与装扮预览2026-11-24) · [HIL-PREP-01](#hil-prep-01--esp-sr-255-ns-帧长断言修复与-hil-固件准备2026-12-27本地--实机启动验证) · [WIRING-01](#wiring-01--整机接线方案文档2026-12-27)
   [INPUT-JOY-01](#input-joy-01--摇杆中键确认长按返回上下选择左右切页2026-12-27本地--烧录验证) · [CI-02](#ci-02--远程-ci-复核与-full-预设主机检查修复2026-12-27远程通过) · [CI-03](#ci-03--本地补跑管理台浏览器夹具与-core-完整套件2026-12-27本机)
+  [CI-04](#ci-04--core-完整-verify-加入远程-ci2026-12-27远程通过)
 - **生产部署与运维**
   [ACC-01-PLAN-01](#acc-01-plan-01--生产部署与数据库迁移执行计划2026-11-2004-ba8618e) · [ACC-01-G0-01](#acc-01-g0-01--发布-acc-01-部署镜像2026-11-23core-d2711f7--04-cdfb555)
   [ACC-01-G1-01](#acc-01-g1-01--目标机只读盘点2026-11-23ssh-nexus-deploy) · [ACC-01-G2-01](#acc-01-g2-01--备份与隔离恢复2026-11-23) · [ACC-01-G4-01](#acc-01-g4-01--离线导入与生产升级2026-11-23)
@@ -2349,3 +2351,10 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
   - `test_automation_edit_ui`：功能断言执行到最后，仅 `Regression must reuse one browser tab` 因环境绕行多出的空白标签失败。
   - 偶发：`test_templates_ui`（首次焦点断言失败，随后 2 次 36 条通过）、`test_events_ui`（首次 390px 断言失败，随后 3 次中 2 次 21 条通过）；重跑可过，疑似等待/布局竞态，未改脚本。
 - 边界：本机执行，不替代远程 CI、真实 CORE/数据库/Broker/设备与生产部署；未修改上述陈旧夹具（避免在验证任务中顺带改断言）。远程 CI 仍不覆盖这两套：CORE verify 可另行新增 job，04 浏览器夹具受 WorkBuddy harness 限制不能直接上 GitHub runner。证据为临时日志 `/tmp/ui_runs/*.log` 与 `/tmp/core_verify.log`（未入库）。
+
+## CI-04 · CORE 完整 verify 加入远程 CI（2026-12-27，远程通过）
+
+- workflow：CORE `.github/workflows/docker-deployment.yml` 新增独立 job `maven-verify`（`8b33b78`）——`actions/setup-java` v5 Temurin 21（Maven 缓存）、`actions/setup-node` v5 Node 24（npm 缓存），在 `frontend` 下 `npm ci`、`npm run check`、`npm run build`，随后 `mvn -s .mvn/settings.xml -B -ntp verify`，始终上传 `target/surefire-reports`；超时 45 分钟，原有 `docker-compose` job 不变。
+- 首跑暴露环境依赖：运行 [52123647311](https://github.com/liuyiwuqing/nexus-core/actions/runs/52123647311) 的 `docker-compose` success，`maven-verify` 在 `InboxFlowTest` 静态初始化失败 `bridge fixture failed`——该用例启动同级 `../mac-bridge/bridge.py`，CI 仅有本仓检出。修复 `9deabb3`：缺少该文件时 `BRIDGE=null`、`nexus.bridge.enabled=false`，仅 `toolJobsUseTheRealBridge…` 用例按 JUnit assumption 跳过，其余 16 项照常执行；本机有同级目录时 `mvn -Dtest=InboxFlowTest test` 17 项全通过（0 跳过）。
+- 最终运行 [52124198602](https://github.com/liuyiwuqing/nexus-core/actions/runs/52124198602)（`9deabb3`）：`docker-compose` 2m10s success、`maven-verify` 3m47s success，`Tests run: 201, Failures: 0, Errors: 0, Skipped: 7`（原 6 项可选环境 + 1 项真实 bridge 同级目录），`BUILD SUCCESS`。
+- CORE 文档 `docs/docker-deployment.md` 已同步并推送 `5e57e5c`；未改业务代码、接口契约或生产部署。边界：CI 仍不运行 04 管理台浏览器夹具（需 WorkBuddy ego-browser harness 与双私有仓），真实 bridge 链路只在有同级 `mac-bridge` 的本机环境验证。
