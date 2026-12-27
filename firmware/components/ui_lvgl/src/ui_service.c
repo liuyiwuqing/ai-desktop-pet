@@ -890,6 +890,7 @@ static void ui_task(void *arg)
         ESP_LOGW(TAG, "triple keys unavailable; BOOT-only input");
     else
         pet_key_tracker_init(&ui->key_tracker);
+    metrics.keys_available = ui->keys_available ? 1u : 0u;
 #endif
     lv_init();
     lv_tick_set_cb(now_ms);
@@ -1029,6 +1030,29 @@ static void ui_task(void *arg)
 #endif
 #if PET_UI_AI
         ai_snapshot(ui);
+        portENTER_CRITICAL(&metrics_lock);
+        metrics.ui_ai_available = ui->ai_available ? 1u : 0u;
+        metrics.ui_ai_voice_enabled = ui->ai_snapshot.voice_enabled ? 1u : 0u;
+        metrics.ui_ai_state = (uint8_t)ui->ai_snapshot.view.state;
+        metrics.ui_voice_panel = ui->voice_panel ? 1u : 0u;
+        portEXIT_CRITICAL(&metrics_lock);
+        {   /* 语音收音诊断：记录最近一次进入 THINKING 的时长与计数，供遥测核对。 */
+            static uint8_t previous_state;
+            static uint32_t listen_started_ms;
+            const uint8_t current_state = (uint8_t)ui->ai_snapshot.view.state;
+            if (ui->ai_available && current_state != previous_state) {
+                if (current_state == (uint8_t)PET_AI_LISTENING) listen_started_ms = now_ms();
+                else if (current_state == (uint8_t)PET_AI_THINKING) {
+                    portENTER_CRITICAL(&metrics_lock);
+                    metrics.ai_last_speech_ms = ui->ai_snapshot.view.speech_ms;
+                    metrics.ai_last_silence_ms = ui->ai_snapshot.view.silence_ms;
+                    metrics.ai_last_reason = (uint8_t)ui->ai_snapshot.view.reason;
+                    metrics.ai_last_listen_ms = now_ms() - listen_started_ms;
+                    portEXIT_CRITICAL(&metrics_lock);
+                }
+                previous_state = current_state;
+            }
+        }
         if (ui->ai_available && ai_active(&ui->ai_snapshot)) screen_activity(ui);
         ui->growth_input.voice_active = ui->voice_panel;
         {
@@ -1056,6 +1080,18 @@ static void ui_task(void *arg)
             if (pet_input_keys_enabled(&degrade)) {
                 bool key_pressed[PET_KEY_COUNT] = {false};
                 ui->button->keys_read(key_pressed);
+                /* 输入接线诊断：记录三键原始电平与按下沿（只观测，不影响事件）。 */
+                {
+                    uint8_t mask = 0;
+                    for (unsigned k = 0; k < PET_KEY_COUNT; ++k)
+                        if (key_pressed[k]) mask |= (uint8_t)(1u << k);
+                    portENTER_CRITICAL(&metrics_lock);
+                    for (unsigned k = 0; k < PET_KEY_COUNT; ++k)
+                        if ((mask & (1u << k)) && !(metrics.key_levels & (1u << k)))
+                            ++metrics.key_press_count[k];
+                    metrics.key_levels = mask;
+                    portEXIT_CRITICAL(&metrics_lock);
+                }
                 pet_key_event_t key_events[PET_KEY_COUNT];
                 const unsigned key_count = pet_key_tracker_update(&ui->key_tracker,
                     key_pressed, now_ms(), key_events, PET_KEY_COUNT);

@@ -52,12 +52,33 @@ esp_err_t app_summary_json(const char *device,uint32_t epoch,char *out,size_t ca
     bool muted=settings.config.muted,dnd=pet_config_dnd_active(&settings.config,epoch,true);
 #if CONFIG_PET_MODULE_AI_ENABLED && CONFIG_PET_MODULE_AUDIO_ENABLED
     pet_ai_agent_snapshot_t ai;
-    if(pet_ai_agent_snapshot(&ai)==ESP_OK) {
+    const bool ai_ok = pet_ai_agent_snapshot(&ai)==ESP_OK;
+    if(ai_ok) {
         muted=ai.policy.muted;dnd=ai.policy.dnd;
         cJSON_AddNumberToObject(root,"audioUnderruns",ai.playback_underruns);
         cJSON_AddNumberToObject(root,"inferenceMaxMs",ai.inference_max_ms);
         cJSON_AddBoolToObject(root,"audioFaulted",ai.faulted);
     }
+#if CONFIG_PET_AI_XIAOZHI_WSS_ENABLED
+    {   /* 语音服务诊断：aiOk,voiceEnabled,ready,faulted,trOk,trReady,trFaulted,trError,
+         * state,reason,speechMs,silenceMs,levelPct,lastSpeechMs,lastSilenceMs,lastListenMs,lastReason */
+        pet_xz_wss_snapshot_t tr; const bool tr_ok = pet_xz_wss_snapshot(&tr)==ESP_OK;
+        pet_ui_metrics_t uim = {0};
+#if CONFIG_PET_MODULE_UI_ENABLED
+        pet_ui_metrics(&uim);
+#endif
+        char vd[160];
+        snprintf(vd,sizeof(vd),"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%u,%u",ai_ok?1:0,
+            ai_ok&&ai.voice_enabled?1:0,ai_ok&&ai.ready?1:0,ai_ok&&ai.faulted?1:0,
+            tr_ok?1:0,tr_ok&&tr.ready?1:0,tr_ok&&tr.faulted?1:0,tr_ok?(int)tr.last_error:0,
+            ai_ok?(int)ai.view.state:-1,ai_ok?(int)ai.view.reason:-1,
+            (unsigned)(ai_ok?ai.view.speech_ms:0),(unsigned)(ai_ok?ai.view.silence_ms:0),
+            (unsigned)(ai_ok?ai.view.level_pct:0),
+            (unsigned)uim.ai_last_speech_ms,(unsigned)uim.ai_last_silence_ms,
+            (unsigned)uim.ai_last_listen_ms,(unsigned)uim.ai_last_reason);
+        cJSON_AddStringToObject(root,"voiceDiag",vd);
+    }
+#endif
 #endif
     cJSON_AddBoolToObject(root,"muted",muted);cJSON_AddBoolToObject(root,"dnd",dnd);
     cJSON_AddNumberToObject(root,"volume",settings.config.volume);cJSON_AddNumberToObject(root,"brightness",settings.config.brightness);
@@ -82,6 +103,15 @@ esp_err_t app_summary_json(const char *device,uint32_t epoch,char *out,size_t ca
     cJSON_AddNumberToObject(root,"displayMaxMs",ui.max_frame_ms);
     /* W0 设备渲染帧基线：累计帧数与失败帧（失败 0、P99≤16 ms 的观测来源）。 */
     cJSON_AddNumberToObject(root,"displayFrames",ui.frames);cJSON_AddNumberToObject(root,"displayFailed",ui.failed_frames);
+    {   /* 单个未知字段打包三键接线诊断（避免多个未知字段名撑爆 CORE 审计 detail 64 字符）。 */
+        char key_diag[48];
+        snprintf(key_diag,sizeof(key_diag),"%u,%u,%lu,%lu,%lu,%u,%u,%u,%u",ui.keys_available?1u:0u,
+            (unsigned)ui.key_levels,(unsigned long)ui.key_press_count[0],
+            (unsigned long)ui.key_press_count[1],(unsigned long)ui.key_press_count[2],
+            (unsigned)ui.ui_ai_available,(unsigned)ui.ui_ai_voice_enabled,
+            (unsigned)ui.ui_ai_state,(unsigned)ui.ui_voice_panel);
+        cJSON_AddStringToObject(root,"keyDiag",key_diag);
+    }
 #endif
     bool ok=cJSON_PrintPreallocated(root,out,(int)capacity,false);cJSON_Delete(root);
     return ok?ESP_OK:ESP_ERR_INVALID_SIZE;
@@ -167,6 +197,15 @@ esp_err_t app_diagnostics_json(char *out,size_t capacity)
     pet_ui_metrics_t ui;pet_ui_metrics(&ui);
     cJSON_AddNumberToObject(r,"displayFrames",ui.frames);cJSON_AddNumberToObject(r,"displayFailed",ui.failed_frames);
     cJSON_AddNumberToObject(r,"displayMaxMs",ui.max_frame_ms);cJSON_AddNumberToObject(r,"displayLastMs",ui.last_frame_ms);
+    {   /* 单字段打包：keysAvailable,keyMask,A,B,C 按下沿计数。 */
+        char key_diag[48];
+        snprintf(key_diag,sizeof(key_diag),"%u,%u,%lu,%lu,%lu,%u,%u,%u,%u",ui.keys_available?1u:0u,
+            (unsigned)ui.key_levels,(unsigned long)ui.key_press_count[0],
+            (unsigned long)ui.key_press_count[1],(unsigned long)ui.key_press_count[2],
+            (unsigned)ui.ui_ai_available,(unsigned)ui.ui_ai_voice_enabled,
+            (unsigned)ui.ui_ai_state,(unsigned)ui.ui_voice_panel);
+        cJSON_AddStringToObject(r,"keyDiag",key_diag);
+    }
 #endif
 #if CONFIG_PET_MODULE_AI_ENABLED && CONFIG_PET_MODULE_AUDIO_ENABLED
     pet_ai_agent_snapshot_t ai;
