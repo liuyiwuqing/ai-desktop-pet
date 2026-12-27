@@ -2180,3 +2180,14 @@ W0 基线报告（仓库内、可重生成）：`docs/w0-baseline-report.md` / `
 - 测试：`test_navigation.c` 新增中键短按/长按/100 ms 边界/抢占丢弃断言；`test_growth_input.c` 改为验证左右切页、按页记忆、ROOT 左右移动、`back` 两级、主页左右不打开菜单。`bash tools/ci/test_host.sh` exit=0（输出含 `navigation: ... center short/long passed`、`growth input: six categories, ... passed`）。
 - 构建/烧录：HIL 固件 `build-hil` 重建 exit=0；esptool `write-flash`（0x0/0x8000/0x19000/0x20000/0xe20000）`Hash of data verified`，未擦 NVS；重启后设备重新上线（`dodo-1` online，`last_seen` 推进，遥测 `displayFrames` 重新累计到 1338+、`displayFailed=1`）。`docs/27`、`docs/33` 已同步新操作表。
 - 边界：只是主机测试 + 启动/联网验证，**摇杆手感、切页顺序、按键是否实际触发仍待用户实机确认**；本固件未启用 ESP-SR/WakeNet/DSP，AI 对话/TTS 场景无法完整验证；长按中键不再说话是需求取舍（改由 BOOT），若用户需要“长按中键说话”需再定规则；主页没有独立多主页，左右推统一映射为浏览未读。**三键 A/B/C 用户反馈按下无反应**，固件侧配置（`PET_INPUT_TRIPLE=y`、13/14/41 内部上拉低有效）与主机测试均正常，已请用户做“GPIO 直接短接到 GND”与万用表通断测试，尚未定位（待用户回报）。
+
+## CONSOLE-26 · 管理台 UI 收口：版本号、响应式顶栏与侧栏层级（2026-12-27，本地验证）
+
+按用户要求从布局结构、信息层级、导航与操作入口、间距对齐、字体配色一致性、屏幕适配与版本号展示六个方向复核 CORE 管理台（Vue 3 + Naive UI），在不改 API、权限、轮询、确认流程与业务字段的前提下完成本轮界面调整。要点、理由与延后项写进 `nexus-core/docs/console-ui.md` 的同名章节：
+
+- **版本号**：`frontend/vite.config.ts` 从 `package.json` 注入 `__APP_VERSION__`（`tsconfig` 开 `resolveJsonModule`、新增 `env.d.ts` 声明）；侧栏底部展示「管理台 v0.1.0」（折叠时只显示 `v0.1.0`，`title` 保留全称），登录卡片底部展示「NEXUS 管理台 · v0.1.0」。不在页面手写常量，不新增接口。
+- **响应式顶栏（实测缺陷修复）**：改前 860px 文档宽 882（+22）、800px 874（+74）、761px 869（+108），900px 顶栏工具条内部溢出；改后 `≤920px` 设备视图 148→128px、连接状态保留状态点并隐藏文字（`title`/`aria-label` 仍在 DOM）、隐藏顶栏角色胶囊（侧栏底部仍有角色），1440/1280/1150/1024/960/921/920/900/860/800/761/390 全部文档宽等于视口宽、顶栏无内部溢出（≤920 工具条内容宽 392px）。
+- **侧栏层级**：三组导航间加 1px `--divider` 分隔线与 12px 上内距；当前项左侧 3×18px `--accent` 定位条（保留 Naive 选中底色、文字与 `aria-current`，折叠态仍显示）；未新增 token（83 个既有 token 全部在用）。
+- **有意不改/延后**：登录页/按钮/状态提示/表格卡片化/焦点环等前序 CONSOLE-15/21–25 已收口，不重复改；`App.vue` 898 行单壳拆分属架构项；`/api/v1/status` 增 CORE 服务端版本需 Maven build-info/接口调整，本轮只展示管理台构建版本；设备单卡宽网格留白保留。
+- 验证：`npm --prefix frontend run check`（vue-tsc + 83 token）与 `npm --prefix frontend run build`（入口 295.72 kB / gzip 78.83 kB）通过；实际 Vue 构建产物 + `overview_ui_fixture.py` 环回夹具 + 本地 headless Chrome（`playwright-core`）核对：版本文案、侧栏折叠短版本（35px 宽、距退出按钮 8px）、选中条 3×18px、暗色主题、390px 手机、十二页在 1440/921/920/800/761 逐页切换均无横向溢出、`≤920px` 两个元素 `display:none`。截图在 `/tmp/uishots/v2-*.png`（未入库）。
+- 边界：04 仓 `ego-browser` 系列脚本本轮因环境报 “ego-browser blocks CDP access to all extensions by default” 未跑通（改前基线同样失败），上述证据来自独立 `playwright-core` 脚本，**不能替代**跨仓浏览器回归、`tools/run_local.py build` 全量、远程 CI 与生产部署；本轮未改 Java、数据库、Broker 或设备。CORE 提交 `d01cf06` 已推送 `codex/core-baseline`（`git ls-remote` 一致）。
